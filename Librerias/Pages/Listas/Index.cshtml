@@ -1,0 +1,268 @@
+﻿@page
+@model Librerias.Pages.Listas.IndexModel
+@{
+    ViewData["Title"] = Model.EsAdmin ? "Pedidos" : "Mis pedidos";
+    var ar = new System.Globalization.CultureInfo("es-AR");
+    var total = Model.Pedidos.Sum(p => p.ImporteTotal);
+    var alumnos = Model.Pedidos.Sum(p => p.CantidadAlumnos);
+    var docentes = Model.Pedidos.Where(p => p.Usuarios != null)
+        .GroupBy(p => p.IdUsuarioCreo)
+        .Select(g => new { Id = g.Key, Nombre = $"{g.First().Usuarios.Nombre} {g.First().Usuarios.Apellido}".Trim() })
+        .OrderBy(d => d.Nombre).ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1>@ViewData["Title"]</h1>
+        <p>@(Model.EsAdmin ? "Todas las listas cargadas por los docentes." : "Las listas de útiles que armaste para tus salitas.")</p>
+    </div>
+    <div class="actions">
+        <a asp-page="Create" class="btn btn-brand"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
+    </div>
+</div>
+
+@if (Model.Pedidos.Count == 0)
+{
+    <div class="card-x">
+        <div class="empty">
+            <div class="ico"><i class="fa-solid fa-clipboard-list"></i></div>
+            <h3>Todavía no hay pedidos</h3>
+            <p>Armá tu primera lista: elegís los artículos, indicás cuántos alumnos hay y listo.</p>
+            <a asp-page="Create" class="btn btn-brand mt-2"><i class="fa-solid fa-plus mr-2"></i>Crear mi primer pedido</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row mb-3">
+        <div class="col-6 col-lg-4 mb-2"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div><div class="lbl">Pedidos</div><div class="val">@Model.Pedidos.Count</div></div></div></div>
+        <div class="col-6 col-lg-4 mb-2"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-children"></i></div><div><div class="lbl">Alumnos</div><div class="val">@alumnos.ToString("N0", ar)</div></div></div></div>
+        <div class="col-12 col-lg-4 mb-2"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="lbl">Importe total</div><div class="val">@total.ToString("C2", ar)</div></div></div></div>
+    </div>
+
+    <div class="card-x">
+        <div class="toolbar">
+            <div class="input-icon search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" class="form-control" id="buscar" placeholder="Buscar por lista, escuela o salita..." />
+            </div>
+            @if (Model.EsAdmin)
+            {
+                <select class="custom-select" id="filtroDocente">
+                    <option value="">Todos los docentes</option>
+                    @foreach (var d in docentes)
+                    {
+                        <option value="@d.Id">@d.Nombre</option>
+                    }
+                </select>
+            }
+        </div>
+        <table class="table-x table-cards" id="tabla">
+            <thead>
+                <tr>
+                    <th>Lista</th>
+                    <th>Fecha</th>
+                    @if (Model.EsAdmin)
+                    {
+                        <th>Docente</th>
+                    }
+                    <th class="text-right">Alumnos</th>
+                    <th class="text-right">Total</th>
+                    <th class="text-right">Por alumno</th>
+                    <th class="text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Pedidos)
+                {
+                    var docente = p.Usuarios == null ? "" : $"{p.Usuarios.Nombre} {p.Usuarios.Apellido}".Trim();
+                    var porAlumno = p.CantidadAlumnos > 0 ? p.ImporteTotal / p.CantidadAlumnos : 0;
+                    <tr data-texto="@($"{p.NombreLista} {p.NombreEscuela} {p.NombreSalita} {docente}".ToLowerInvariant())" data-docente="@p.IdUsuarioCreo">
+                        <td class="cell-main">
+                            <a href="#" class="fw-600 text-reset d-block" data-ver="@p.Id">@p.NombreLista</a>
+                            <span class="small text-muted">
+                                @if (!string.IsNullOrWhiteSpace(p.NombreEscuela))
+                                {
+                                    <i class="fa-solid fa-school mr-1"></i>@p.NombreEscuela
+                                }
+                                @if (!string.IsNullOrWhiteSpace(p.NombreSalita))
+                                {
+                                    <span> · @p.NombreSalita</span>
+                                }
+                            </span>
+                        </td>
+                        <td data-label="Fecha" data-orden="@p.Fecha.ToString("yyyyMMddHHmm")">@p.Fecha.ToString("dd/MM/yyyy")</td>
+                        @if (Model.EsAdmin)
+                        {
+                            <td data-label="Docente">@(string.IsNullOrEmpty(docente) ? "—" : docente)</td>
+                        }
+                        <td data-label="Alumnos" class="text-right">@p.CantidadAlumnos</td>
+                        <td data-label="Total" class="text-right fw-700">@p.ImporteTotal.ToString("C2", ar)</td>
+                        <td data-label="Por alumno" class="text-right text-muted">@porAlumno.ToString("C2", ar)</td>
+                        <td class="actions">
+                            <button class="btn-action" data-ver="@p.Id" title="Ver detalle"><i class="fa-regular fa-eye"></i></button>
+                            <a class="btn-action" asp-page="Create" asp-route-id="@p.Id" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <div class="dropdown d-inline-block">
+                                <button class="btn-action" data-toggle="dropdown" title="Más opciones"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                <div class="dropdown-menu dropdown-menu-right">
+                                    <a class="dropdown-item" asp-page="Imprimir" asp-route-id="@p.Id" target="_blank"><i class="fa-solid fa-print"></i> Imprimir hojas por alumno</a>
+                                    <a class="dropdown-item" asp-page="Create" asp-route-copiar="@p.Id"><i class="fa-regular fa-copy"></i> Duplicar pedido</a>
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item text-danger" href="#" data-eliminar="@p.Id" data-nombre="@p.NombreLista"><i class="fa-solid fa-trash text-danger"></i> Eliminar</a>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="empty d-none" id="vacio">
+            <div class="ico"><i class="fa-solid fa-magnifying-glass"></i></div>
+            <h3>No hay pedidos con esa búsqueda</h3>
+        </div>
+    </div>
+}
+
+<!-- Modal detalle -->
+<div class="modal fade" id="modalDetalle" tabindex="-1" role="dialog" aria-labelledby="detalleTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title text-truncate" id="detalleTitulo">Detalle del pedido</h5>
+                    <div class="small text-muted" id="detalleSub"></div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="detalleCuerpo"></div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-soft-danger" id="detalleEliminar"><i class="fa-solid fa-trash mr-1"></i> Eliminar</button>
+                <div class="d-flex flex-wrap" style="gap:.5rem">
+                    <a class="btn btn-light-x" id="detalleImprimir" target="_blank"><i class="fa-solid fa-print mr-1"></i> Imprimir</a>
+                    <a class="btn btn-brand" id="detalleEditar"><i class="fa-solid fa-pen mr-1"></i> Editar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // Si quedó un borrador de un pedido anterior ya guardado, se limpia.
+            ["pedidoProductos", "pedidoNombreLista", "pedidoAlumnos", "pedidoMaestra", "cantidadAlumnos"].forEach(k => localStorage.removeItem(k));
+
+            const filas = [...document.querySelectorAll("#tabla tbody tr")];
+            const buscar = document.getElementById("buscar");
+            const docente = document.getElementById("filtroDocente");
+            function filtrar() {
+                const q = App.normalize(buscar.value.trim());
+                let n = 0;
+                filas.forEach(tr => {
+                    const ok = (!q || App.normalize(tr.dataset.texto).includes(q)) && (!docente || !docente.value || tr.dataset.docente === docente.value);
+                    tr.classList.toggle("d-none", !ok);
+                    if (ok) n++;
+                });
+                document.getElementById("vacio").classList.toggle("d-none", n > 0);
+            }
+            buscar && buscar.addEventListener("input", filtrar);
+            docente && docente.addEventListener("input", filtrar);
+
+            async function eliminar(id, nombre) {
+                const ok = await App.confirm({
+                    title: "¿Eliminar este pedido?",
+                    text: `Se va a borrar "${nombre}" con todos sus artículos y el reparto por alumno. No se puede deshacer.`,
+                    confirmText: "Sí, eliminar", danger: true
+                });
+                if (!ok) return;
+                try {
+                    await App.api("api/pedidos/" + id, { method: "DELETE" });
+                    $("#modalDetalle").modal("hide");
+                    const tr = document.querySelector(`#tabla tr [data-ver="${id}"]`)?.closest("tr");
+                    if (tr) tr.remove();
+                    App.toast("Pedido eliminado");
+                    setTimeout(() => location.reload(), 900);
+                } catch (ex) { App.error(ex.message); }
+            }
+
+            let actual = null;
+            async function ver(id) {
+                const cuerpo = document.getElementById("detalleCuerpo");
+                document.getElementById("detalleTitulo").textContent = "Cargando...";
+                document.getElementById("detalleSub").textContent = "";
+                cuerpo.innerHTML = '<div class="skeleton mb-3" style="height:70px"></div><div class="skeleton mb-2" style="height:44px"></div><div class="skeleton mb-2" style="height:44px"></div><div class="skeleton" style="height:44px"></div>';
+                $("#modalDetalle").modal("show");
+                try {
+                    const d = await App.api("api/pedidos/detalle/" + id);
+                    actual = d;
+                    const e = App.escape;
+                    document.getElementById("detalleTitulo").textContent = d.nombreLista;
+                    document.getElementById("detalleSub").textContent = new Date(d.fecha).toLocaleDateString("es-AR") + (d.docente ? " · " + d.docente : "");
+                    document.getElementById("detalleEditar").href = App.url("Listas/Create?id=" + d.id);
+                    document.getElementById("detalleImprimir").href = App.url("Listas/Imprimir?id=" + d.id);
+                    const porAlumno = d.cantidadAlumnos ? d.importeTotal / d.cantidadAlumnos : 0;
+                    cuerpo.innerHTML = `
+                        <div class="info-grid">
+                            <div><small>Escuela</small><b>${e(d.nombreEscuela || "—")}</b></div>
+                            <div><small>Salita</small><b>${e(d.nombreSalita || "—")}</b></div>
+                            <div><small>Alumnos</small><b>${d.cantidadAlumnos}</b></div>
+                            <div><small>Total</small><b>${App.money(d.importeTotal)}</b></div>
+                            <div><small>Por alumno (promedio)</small><b>${App.money(porAlumno)}</b></div>
+                        </div>
+                        ${d.observaciones ? `<div class="alert-x info mb-3"><i class="fa-regular fa-note-sticky"></i><div>${e(d.observaciones)}</div></div>` : ""}
+                        <ul class="nav nav-tabs-x" role="tablist">
+                            <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#tabArticulos" role="tab">Artículos (${d.detalles.length})</a></li>
+                            <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabAlumnos" role="tab">Reparto por alumno (${d.alumnos.length})</a></li>
+                        </ul>
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="tabArticulos" role="tabpanel">
+                                <table class="table-x table-cards">
+                                    <thead><tr><th>Artículo</th><th class="text-right">Cantidad</th><th class="text-right">Precio</th><th class="text-right">Subtotal</th></tr></thead>
+                                    <tbody>${d.detalles.map(x => `
+                                        <tr>
+                                            <td class="cell-main"><div class="d-flex align-items-center" style="gap:.7rem">
+                                                <img class="thumb thumb-sm" src="${x.imagen ? e(x.imagen) : App.url("image/producto-sin-imagen.jpg")}" data-fallback alt="">
+                                                <div class="min-w-0"><div class="fw-600">${e(x.nombreArticulo)}</div><div class="small text-muted">Cód. ${e(x.codigoArticulo)}</div></div>
+                                            </div></td>
+                                            <td data-label="Cantidad" class="text-right">${x.cantidad}</td>
+                                            <td data-label="Precio" class="text-right">${App.money(x.precio)}</td>
+                                            <td data-label="Subtotal" class="text-right fw-700">${App.money(x.subtotal)}</td>
+                                        </tr>`).join("")}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="tab-pane fade" id="tabAlumnos" role="tabpanel">
+                                <p class="small text-muted">Los artículos se reparten en partes iguales; lo que sobra se asigna para que los montos queden lo más parejos posible.</p>
+                                <table class="table-x table-cards">
+                                    <thead><tr><th>Alumno</th><th class="text-right">Artículos</th><th class="text-right">Monto</th><th class="text-right">Hoja</th></tr></thead>
+                                    <tbody>${d.alumnos.map(a => `
+                                        <tr>
+                                            <td class="cell-main fw-600">Alumno ${a.numero}</td>
+                                            <td data-label="Artículos" class="text-right">${a.articulos}</td>
+                                            <td data-label="Monto" class="text-right fw-700">${App.money(a.monto)}</td>
+                                            <td class="actions"><a class="btn btn-sm btn-light-x" target="_blank" href="${App.url("Listas/Imprimir?id=" + d.id + "&alumno=" + a.numero)}"><i class="fa-solid fa-print mr-1"></i> Imprimir</a></td>
+                                        </tr>`).join("")}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>`;
+                } catch (ex) {
+                    cuerpo.innerHTML = `<div class="alert-x danger"><i class="fa-solid fa-circle-exclamation"></i><div>No se pudo cargar el detalle: ${App.escape(ex.message)}</div></div>`;
+                    document.getElementById("detalleTitulo").textContent = "Detalle del pedido";
+                }
+            }
+
+            document.addEventListener("click", e => {
+                const bv = e.target.closest("[data-ver]");
+                if (bv) { e.preventDefault(); ver(bv.dataset.ver); return; }
+                const be = e.target.closest("[data-eliminar]");
+                if (be) { e.preventDefault(); eliminar(be.dataset.eliminar, be.dataset.nombre); }
+            });
+            document.getElementById("detalleEliminar").addEventListener("click", () => actual && eliminar(actual.id, actual.nombreLista));
+
+            // Abrir un pedido directo: Listas?ver=ID (por ejemplo, al terminar de guardarlo)
+            const verId = new URLSearchParams(location.search).get("ver");
+            if (verId) ver(verId);
+        })();
+    </script>
+}

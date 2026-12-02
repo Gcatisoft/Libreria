@@ -1,0 +1,69 @@
+﻿@page
+@model Librerias.Pages.Configuraciones.Usuarios.EditModel
+@{
+    ViewData["Title"] = "Editar usuario";
+    ViewData["RolBloqueado"] = Model.EsUnoMismo;
+}
+
+<div class="breadcrumb-mini"><a asp-page="Index">Usuarios</a> / Editar</div>
+<div class="page-head">
+    <div class="d-flex align-items-center" style="gap:1rem">
+        <span class="avatar avatar-lg">@((Model.Original.Nombre ?? "?").Substring(0, Math.Min(1, (Model.Original.Nombre ?? "?").Length)).ToUpper())@((Model.Original.Apellido ?? "").Substring(0, Math.Min(1, (Model.Original.Apellido ?? "").Length)).ToUpper())</span>
+        <div>
+            <h1>@Model.Original.Nombre @Model.Original.Apellido</h1>
+            <p>
+                @Model.Original.Email
+                @if (Model.Original.FechaGrabado.HasValue)
+                {
+                    <span> · Alta: @Model.Original.FechaGrabado.Value.ToString("dd/MM/yyyy")</span>
+                }
+                @if (Model.Original.Borrado)
+                {
+                    <span class="badge-x badge-muted ml-1">Deshabilitado</span>
+                }
+            </p>
+        </div>
+    </div>
+</div>
+
+<form method="post" novalidate>
+    <input type="hidden" asp-for="Input.Id" />
+    <div class="row">
+        <div class="col-lg-8 mb-3">
+            <div class="card-x">
+                <div class="card-x-body">
+                    <div asp-validation-summary="ModelOnly" class="alert-x danger mb-3"></div>
+                    <h2 class="form-section-title">Datos personales</h2>
+                    <partial name="_UsuarioCampos" model="Model.Input" view-data="ViewData" />
+                    <h2 class="form-section-title mt-2">Cambiar clave <span class="text-lowercase font-weight-normal">(opcional)</span></h2>
+                    <div class="form-row">
+                        <div class="form-group col-sm-6">
+                            <label asp-for="Input.Clave">Nueva clave</label>
+                            <div class="position-relative">
+                                <input asp-for="Input.Clave" class="form-control" autocomplete="new-password" placeholder="Dejar vacío para no cambiarla" />
+                                <button type="button" class="toggle-pass" tabindex="-1"><i class="fa-regular fa-eye"></i></button>
+                            </div>
+                            <span asp-validation-for="Input.Clave" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-sm-6">
+                            <label asp-for="Input.RepetirClave"></label>
+                            <input asp-for="Input.RepetirClave" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Input.RepetirClave" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-3">
+            <partial name="_UsuarioRol" model="Model.Input" view-data="ViewData" />
+        </div>
+    </div>
+    <div class="d-flex justify-content-between flex-wrap" style="gap:.5rem">
+        <a asp-page="Index" class="btn btn-light-x"><i class="fa-solid fa-arrow-left mr-2"></i>Volver</a>
+        <button type="submit" class="btn btn-brand" data-loading="Guardando..."><i class="fa-solid fa-check mr-2"></i>Guardar cambios</button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

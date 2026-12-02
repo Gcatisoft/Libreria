@@ -1,0 +1,164 @@
+﻿@page
+@model Librerias.Pages.Configuraciones.Usuarios.IndexModel
+@{
+    ViewData["Title"] = "Usuarios";
+    var total = Model.Usuarios.Count;
+    var activos = Model.Usuarios.Count(f => !f.Usuario.Borrado);
+    var admins = Model.Usuarios.Count(f => f.Usuario.Admin && !f.Usuario.Borrado);
+    var miId = User.IdUsuario();
+}
+
+<div class="page-head">
+    <div>
+        <h1>Usuarios</h1>
+        <p>Docentes y administradores que pueden ingresar al sistema.</p>
+    </div>
+    <div class="actions">
+        <a asp-page="Create" class="btn btn-brand"><i class="fa-solid fa-user-plus mr-2"></i>Nuevo usuario</a>
+    </div>
+</div>
+
+@if (TempData["ClaveTemporal"] is string clave)
+{
+    <div class="alert-x warn mb-3">
+        <i class="fa-solid fa-key"></i>
+        <div class="flex-fill">
+            Nueva clave temporal para <b>@TempData["ClaveTemporalDe"]</b>:
+            <code class="h6 mx-1 px-2 py-1 bg-white rounded" id="claveTemp">@clave</code>
+            <button type="button" class="btn btn-sm btn-light-x" onclick="navigator.clipboard.writeText('@clave'); App.toast('Clave copiada')"><i class="fa-regular fa-copy mr-1"></i>Copiar</button>
+            <div class="small mt-1">Pasásela al usuario: va a poder cambiarla desde <b>Cambiar clave</b>. No se vuelve a mostrar.</div>
+        </div>
+    </div>
+}
+
+<div class="row mb-3">
+    <div class="col-6 col-md-4 mb-2"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-users"></i></div><div><div class="lbl">Usuarios</div><div class="val">@total</div></div></div></div>
+    <div class="col-6 col-md-4 mb-2"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-user-check"></i></div><div><div class="lbl">Activos</div><div class="val">@activos</div></div></div></div>
+    <div class="col-12 col-md-4 mb-2"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-user-shield"></i></div><div><div class="lbl">Administradores</div><div class="val">@admins</div></div></div></div>
+</div>
+
+<div class="card-x">
+    <div class="toolbar">
+        <div class="input-icon search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" class="form-control" id="buscar" placeholder="Buscar por nombre, email o DNI..." />
+        </div>
+        <select class="custom-select" id="filtroRol">
+            <option value="">Todos los roles</option>
+            <option value="admin">Administradores</option>
+            <option value="docente">Docentes</option>
+        </select>
+        <select class="custom-select" id="filtroEstado">
+            <option value="activo">Activos</option>
+            <option value="inactivo">Deshabilitados</option>
+            <option value="">Todos</option>
+        </select>
+    </div>
+
+    <table class="table-x table-cards" id="tabla">
+        <thead>
+            <tr>
+                <th>Usuario</th>
+                <th>DNI</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th class="text-right">Pedidos</th>
+                <th class="text-right">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var f in Model.Usuarios)
+            {
+                var u = f.Usuario;
+                var nombre = $"{u.Nombre} {u.Apellido}".Trim();
+                var ini = ((u.Nombre ?? "?").Length > 0 ? u.Nombre.Substring(0, 1) : "?") + ((u.Apellido ?? "").Length > 0 ? u.Apellido.Substring(0, 1) : "");
+                <tr data-texto="@($"{nombre} {u.Email} {u.Dni}".ToLowerInvariant())" data-rol="@(u.Admin ? "admin" : "docente")" data-estado="@(u.Borrado ? "inactivo" : "activo")">
+                    <td class="cell-main">
+                        <div class="d-flex align-items-center min-w-0" style="gap:.75rem">
+                            <span class="avatar" style="@(u.Borrado ? "filter:grayscale(1);opacity:.6" : "")">@ini.ToUpperInvariant()</span>
+                            <div class="min-w-0">
+                                <div class="fw-600 text-truncate">@(string.IsNullOrWhiteSpace(nombre) ? "(sin nombre)" : nombre) @if (u.Id == miId) { <span class="badge-x badge-muted ml-1">Vos</span> }</div>
+                                <div class="small text-muted text-truncate">@u.Email</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="DNI">@(string.IsNullOrWhiteSpace(u.Dni) ? "—" : u.Dni)</td>
+                    <td data-label="Rol">
+                        @if (u.Admin)
+                        {
+                            <span class="badge-x badge-brand"><i class="fa-solid fa-shield-halved"></i> Administrador</span>
+                        }
+                        else
+                        {
+                            <span class="badge-x badge-info"><i class="fa-solid fa-chalkboard-user"></i> Docente</span>
+                        }
+                    </td>
+                    <td data-label="Estado">
+                        @if (u.Borrado)
+                        {
+                            <span class="badge-x badge-muted"><span class="dot"></span> Deshabilitado</span>
+                        }
+                        else
+                        {
+                            <span class="badge-x badge-ok"><span class="dot"></span> Activo</span>
+                        }
+                    </td>
+                    <td data-label="Pedidos" class="text-right">@f.Pedidos</td>
+                    <td class="actions">
+                        <a class="btn-action" asp-page="Edit" asp-route-id="@u.Id" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                        <form method="post" asp-page-handler="Blanquear" asp-route-id="@u.Id" class="d-inline"
+                              data-confirm="¿Generar una clave nueva?" data-confirm-text="Se va a crear una clave temporal para @u.Email. La actual deja de funcionar." data-confirm-button="Sí, generar">
+                            <button class="btn-action" title="Blanquear clave"><i class="fa-solid fa-key"></i></button>
+                        </form>
+                        @if (u.Id != miId)
+                        {
+                            <form method="post" asp-page-handler="Estado" asp-route-id="@u.Id" class="d-inline"
+                                  data-confirm="@(u.Borrado ? "¿Habilitar este usuario?" : "¿Deshabilitar este usuario?")"
+                                  data-confirm-text="@(u.Borrado ? "Va a poder volver a ingresar al sistema." : "No va a poder ingresar, pero sus pedidos se conservan.")"
+                                  data-confirm-button="@(u.Borrado ? "Sí, habilitar" : "Sí, deshabilitar")">
+                                <button class="btn-action" title="@(u.Borrado ? "Habilitar" : "Deshabilitar")"><i class="fa-solid @(u.Borrado ? "fa-user-check" : "fa-user-slash")"></i></button>
+                            </form>
+                            @if (f.Pedidos == 0)
+                            {
+                                <form method="post" asp-page-handler="Eliminar" asp-route-id="@u.Id" class="d-inline"
+                                      data-confirm="¿Eliminar este usuario?" data-confirm-text="Esta acción no se puede deshacer.">
+                                    <button class="btn-action danger" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="empty d-none" id="vacio">
+        <div class="ico"><i class="fa-solid fa-user-slash"></i></div>
+        <h3>No hay usuarios con esos filtros</h3>
+        <p class="mb-0">Probá con otra búsqueda.</p>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const filas = [...document.querySelectorAll("#tabla tbody tr")];
+            const buscar = document.getElementById("buscar");
+            const rol = document.getElementById("filtroRol");
+            const estado = document.getElementById("filtroEstado");
+            function filtrar() {
+                const q = App.normalize(buscar.value.trim());
+                let visibles = 0;
+                filas.forEach(tr => {
+                    const ok = (!q || App.normalize(tr.dataset.texto).includes(q))
+                        && (!rol.value || tr.dataset.rol === rol.value)
+                        && (!estado.value || tr.dataset.estado === estado.value);
+                    tr.classList.toggle("d-none", !ok);
+                    if (ok) visibles++;
+                });
+                document.getElementById("vacio").classList.toggle("d-none", visibles > 0);
+            }
+            [buscar, rol, estado].forEach(el => el.addEventListener("input", filtrar));
+            filtrar();
+        })();
+    </script>
+}

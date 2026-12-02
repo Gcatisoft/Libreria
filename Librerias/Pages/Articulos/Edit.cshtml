@@ -1,0 +1,155 @@
+﻿@page
+@model Librerias.Pages.Configuraciones.Articulos.EditModel
+@{
+    ViewData["Title"] = Model.EsNuevo ? "Nuevo artículo" : "Editar artículo";
+    var sinImagen = Url.Content("~/image/producto-sin-imagen.jpg");
+}
+
+<div class="breadcrumb-mini"><a asp-page="Index">Artículos y precios</a> / @(Model.EsNuevo ? "Nuevo" : Model.Input.Codigo)</div>
+<div class="page-head">
+    <div>
+        <h1>@(Model.EsNuevo ? "Nuevo artículo" : Model.Input.Descripcion)</h1>
+        <p>@(Model.EsNuevo ? "Cargá los datos, el precio y una foto para que los docentes lo reconozcan." : "Código " + Model.Input.Codigo)</p>
+    </div>
+</div>
+
+<form method="post" novalidate id="formArticulo">
+    <input type="hidden" asp-for="Input.Id" />
+    <input type="hidden" asp-for="Input.Imagen" />
+    <div class="row">
+        <div class="col-lg-7 mb-3">
+            <div class="card-x">
+                <div class="card-x-body">
+                    <div asp-validation-summary="ModelOnly" class="alert-x danger mb-3"></div>
+                    <h2 class="form-section-title">Datos del artículo</h2>
+                    <div class="form-row">
+                        <div class="form-group col-sm-5">
+                            <label asp-for="Input.Codigo" class="req">Código</label>
+                            @if (Model.EsNuevo)
+                            {
+                                <input asp-for="Input.Codigo" class="form-control" placeholder="Ej: 10234" autocomplete="off" />
+                            }
+                            else
+                            {
+                                <input asp-for="Input.Codigo" class="form-control" readonly />
+                                <div class="form-hint">El código no se puede cambiar.</div>
+                            }
+                            <span asp-validation-for="Input.Codigo" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-sm-7">
+                            <label asp-for="Input.Categoria" class="req">Categoría</label>
+                            <input asp-for="Input.Categoria" class="form-control" list="listaCategorias" placeholder="Elegí o escribí una nueva" autocomplete="off" style="text-transform:uppercase" />
+                            <datalist id="listaCategorias">
+                                @foreach (var c in Model.Categorias)
+                                {
+                                    <option value="@c"></option>
+                                }
+                            </datalist>
+                            <span asp-validation-for="Input.Categoria" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label asp-for="Input.Descripcion" class="req">Descripción</label>
+                        <input asp-for="Input.Descripcion" class="form-control" placeholder="Ej: Lápiz negro HB x 12" />
+                        <span asp-validation-for="Input.Descripcion" class="text-danger"></span>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-sm-6">
+                            <label asp-for="Input.Precio" class="req">Precio</label>
+                            <div class="input-group">
+                                <div class="input-group-prepend"><span class="input-group-text">$</span></div>
+                                <input asp-for="Input.Precio" type="number" step="0.01" min="0" inputmode="decimal" class="form-control" placeholder="0,00" />
+                            </div>
+                            <span asp-validation-for="Input.Precio" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="alert-x info mb-0">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <div>Si el catálogo se sincroniza desde Tango, la descripción, la categoría y el precio se actualizan con esos datos. La foto se conserva.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5 mb-3">
+            <div class="card-x">
+                <div class="card-x-body">
+                    <h2 class="form-section-title">Foto</h2>
+                    <div class="img-drop" id="drop" tabindex="0" role="button" aria-label="Subir foto">
+                        <img id="preview" src="@(string.IsNullOrWhiteSpace(Model.Input.Imagen) ? sinImagen : Model.Input.Imagen)" data-fallback alt="Vista previa" />
+                        <div id="dropTexto" class="small text-muted"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Tocá o arrastrá una imagen (JPG, PNG o WEBP, hasta 5 MB)</div>
+                        <div id="subiendo" class="d-none small"><span class="spinner-border spinner-border-sm mr-2"></span>Subiendo...</div>
+                    </div>
+                    <input type="file" id="archivo" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none" />
+                    <div class="d-flex mt-2" style="gap:.5rem">
+                        <button type="button" class="btn btn-sm btn-light-x flex-fill" id="btnUrl"><i class="fa-solid fa-link mr-1"></i> Usar un link</button>
+                        <button type="button" class="btn btn-sm btn-soft-danger flex-fill" id="btnQuitar"><i class="fa-solid fa-trash mr-1"></i> Quitar foto</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex justify-content-between flex-wrap" style="gap:.5rem">
+        <a asp-page="Index" class="btn btn-light-x"><i class="fa-solid fa-arrow-left mr-2"></i>Volver</a>
+        <button type="submit" class="btn btn-brand" id="btnGuardar" data-loading="Guardando..."><i class="fa-solid fa-check mr-2"></i>@(Model.EsNuevo ? "Crear artículo" : "Guardar cambios")</button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const sinImagen = "@sinImagen";
+            const drop = document.getElementById("drop");
+            const archivo = document.getElementById("archivo");
+            const preview = document.getElementById("preview");
+            const campo = document.getElementById("Input_Imagen");
+            const btnGuardar = document.getElementById("btnGuardar");
+
+            function setImagen(url) {
+                campo.value = url || "";
+                preview.src = url || sinImagen;
+            }
+
+            async function subir(file) {
+                if (!file) return;
+                if (!file.type.startsWith("image/")) return App.error("El archivo tiene que ser una imagen.");
+                if (file.size > 5 * 1024 * 1024) return App.error("La imagen supera los 5 MB.");
+                const fd = new FormData();
+                fd.append("archivo", file);
+                fd.append("codigo", document.getElementById("Input_Codigo").value || "articulo");
+                document.getElementById("subiendo").classList.remove("d-none");
+                document.getElementById("dropTexto").classList.add("d-none");
+                btnGuardar.disabled = true;
+                try {
+                    const r = await App.api("api/articulos/imagen", { method: "POST", body: fd });
+                    setImagen(r.url);
+                    App.toast("Foto subida. Guardá para confirmar.");
+                } catch (ex) {
+                    App.error(ex.message, "No se pudo subir la foto");
+                } finally {
+                    document.getElementById("subiendo").classList.add("d-none");
+                    document.getElementById("dropTexto").classList.remove("d-none");
+                    btnGuardar.disabled = false;
+                }
+            }
+
+            drop.addEventListener("click", () => archivo.click());
+            drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); archivo.click(); } });
+            archivo.addEventListener("change", () => subir(archivo.files[0]));
+            ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drag"); }));
+            ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drag"); }));
+            drop.addEventListener("drop", e => subir(e.dataTransfer.files[0]));
+
+            document.getElementById("btnQuitar").addEventListener("click", () => setImagen(""));
+            document.getElementById("btnUrl").addEventListener("click", async () => {
+                const r = await Swal.fire({
+                    title: "Link de la imagen", input: "url", inputValue: campo.value,
+                    inputPlaceholder: "https://...", showCancelButton: true,
+                    confirmButtonText: "Usar", cancelButtonText: "Cancelar", reverseButtons: true,
+                    validationMessage: "Ingresá un link válido"
+                });
+                if (r.isConfirmed) setImagen(r.value);
+            });
+        })();
+    </script>
+}

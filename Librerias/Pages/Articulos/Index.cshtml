@@ -1,0 +1,199 @@
+﻿@page
+@model Librerias.Pages.Configuraciones.Articulos.IndexModel
+@{
+    ViewData["Title"] = "Artículos y precios";
+    var categorias = Model.Articulos.Where(a => !string.IsNullOrEmpty(a.categoria)).GroupBy(a => a.categoria).OrderBy(g => g.Key).ToList();
+    var sinImagen = Model.Articulos.Count(a => string.IsNullOrWhiteSpace(a.imagen));
+    var sinPrecio = Model.Articulos.Count(a => a.precio == null || a.precio == 0);
+}
+
+<div class="page-head">
+    <div>
+        <h1>Artículos y precios</h1>
+        <p>El catálogo que ven los docentes al armar sus pedidos. Tocá un precio para cambiarlo.</p>
+    </div>
+    <div class="actions">
+        <a asp-page="Edit" class="btn btn-brand"><i class="fa-solid fa-plus mr-2"></i>Nuevo artículo</a>
+    </div>
+</div>
+
+<div class="row mb-3">
+    <div class="col-6 col-lg-3 mb-2"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="lbl">Artículos</div><div class="val">@Model.Articulos.Count.ToString("N0", new System.Globalization.CultureInfo("es-AR"))</div></div></div></div>
+    <div class="col-6 col-lg-3 mb-2"><div class="stat"><div class="ico ico-violet"><i class="fa-solid fa-layer-group"></i></div><div><div class="lbl">Categorías</div><div class="val">@categorias.Count</div></div></div></div>
+    <div class="col-6 col-lg-3 mb-2"><a href="#" class="stat text-reset" data-filtro-rapido="sinimagen"><div class="ico ico-info"><i class="fa-regular fa-image"></i></div><div><div class="lbl">Sin foto</div><div class="val">@sinImagen</div></div></a></div>
+    <div class="col-6 col-lg-3 mb-2"><a href="#" class="stat text-reset" data-filtro-rapido="sinprecio"><div class="ico ico-ok"><i class="fa-solid fa-tag"></i></div><div><div class="lbl">Sin precio</div><div class="val">@sinPrecio</div></div></a></div>
+</div>
+
+<div class="card-x">
+    <div class="toolbar">
+        <div class="input-icon search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" class="form-control" id="buscar" placeholder="Buscar por descripción o código..." autocomplete="off" />
+        </div>
+        <select class="custom-select" id="filtroCategoria">
+            <option value="">Todas las categorías</option>
+            @foreach (var c in categorias)
+            {
+                <option value="@c.Key">@c.Key (@c.Count())</option>
+            }
+        </select>
+        <select class="custom-select" id="filtroEstado">
+            <option value="">Todos</option>
+            <option value="sinimagen">Sin foto</option>
+            <option value="sinprecio">Sin precio</option>
+        </select>
+        <select class="custom-select" id="orden">
+            <option value="desc">Ordenar: A → Z</option>
+            <option value="precio-asc">Precio: menor a mayor</option>
+            <option value="precio-desc">Precio: mayor a menor</option>
+            <option value="codigo">Código</option>
+        </select>
+    </div>
+
+    <table class="table-x table-cards">
+        <thead>
+            <tr>
+                <th style="width:64px"></th>
+                <th>Artículo</th>
+                <th>Categoría</th>
+                <th class="text-right" style="width:170px">Precio</th>
+                <th class="text-right" style="width:110px">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+    </table>
+    <div class="empty d-none" id="vacio">
+        <div class="ico"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <h3>No encontramos artículos</h3>
+        <p class="mb-0">Probá con otra búsqueda o cambiá los filtros.</p>
+    </div>
+    <div class="pager" id="pager"></div>
+</div>
+
+<form id="formEliminar" method="post" class="d-none">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const datos = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Articulos));
+            const POR_PAGINA = 25;
+            let pagina = 1;
+            const $ = s => document.querySelector(s);
+            const token = document.querySelector("#formEliminar input[name=__RequestVerificationToken]").value;
+            datos.forEach(a => a._q = App.normalize(a.descripcion + " " + a.codigo));
+
+            function filtrados() {
+                const q = App.normalize($("#buscar").value.trim());
+                const cat = $("#filtroCategoria").value;
+                const est = $("#filtroEstado").value;
+                let r = datos.filter(a =>
+                    (!q || q.split(/\s+/).every(t => a._q.includes(t))) &&
+                    (!cat || a.categoria === cat) &&
+                    (est !== "sinimagen" || !a.imagen) &&
+                    (est !== "sinprecio" || !a.precio));
+                const o = $("#orden").value;
+                const cmp = {
+                    "desc": (x, y) => (x.descripcion || "").localeCompare(y.descripcion || ""),
+                    "precio-asc": (x, y) => (x.precio || 0) - (y.precio || 0),
+                    "precio-desc": (x, y) => (y.precio || 0) - (x.precio || 0),
+                    "codigo": (x, y) => (x.codigo || "").localeCompare(y.codigo || "", undefined, { numeric: true })
+                }[o];
+                return r.sort(cmp);
+            }
+
+            function fila(a) {
+                const img = a.imagen ? App.escape(a.imagen) : App.url("image/producto-sin-imagen.jpg");
+                const precio = a.precio ? App.money(a.precio) : '<span class="badge-x badge-danger">Sin precio</span>';
+                const borrar = a.usado
+                    ? `<span class="btn-action" style="opacity:.35;cursor:not-allowed" title="Está en pedidos: no se puede eliminar"><i class="fa-solid fa-trash"></i></span>`
+                    : `<button class="btn-action danger" data-eliminar="${a.id}" title="Eliminar"><i class="fa-solid fa-trash"></i></button>`;
+                return `<tr>
+                    <td class="hide-sm"><img class="thumb" loading="lazy" src="${img}" data-fallback alt=""></td>
+                    <td class="cell-main">
+                        <div class="d-flex align-items-center" style="gap:.75rem">
+                            <img class="thumb thumb-sm d-md-none" loading="lazy" src="${img}" data-fallback alt="">
+                            <div class="min-w-0"><div class="fw-600">${App.escape(a.descripcion)}</div>
+                            <div class="small text-muted">Cód. ${App.escape(a.codigo)}</div></div>
+                        </div>
+                    </td>
+                    <td data-label="Categoría"><span class="badge-x badge-muted">${App.escape(a.categoria || "—")}</span></td>
+                    <td data-label="Precio" class="text-right">
+                        <button type="button" class="btn btn-sm btn-light-x fw-700" data-precio="${App.escape(a.codigo)}" title="Cambiar precio">${precio} <i class="fa-solid fa-pen ml-1 small text-muted"></i></button>
+                    </td>
+                    <td class="actions">
+                        <a class="btn-action" href="${App.url("Articulos/Edit?id=" + a.id)}" title="Editar"><i class="fa-solid fa-pen-to-square"></i></a>
+                        ${borrar}
+                    </td>
+                </tr>`;
+            }
+
+            function render() {
+                const lista = filtrados();
+                const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+                if (pagina > paginas) pagina = paginas;
+                const desde = (pagina - 1) * POR_PAGINA;
+                $("#filas").innerHTML = lista.slice(desde, desde + POR_PAGINA).map(fila).join("");
+                $("#vacio").classList.toggle("d-none", lista.length > 0);
+                $("#pager").innerHTML = lista.length === 0 ? "" : `
+                    <span>Mostrando <b>${desde + 1}–${Math.min(desde + POR_PAGINA, lista.length)}</b> de <b>${App.num(lista.length)}</b></span>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-light-x" data-pag="${pagina - 1}" ${pagina === 1 ? "disabled" : ""}><i class="fa-solid fa-chevron-left"></i></button>
+                        <button class="btn btn-sm page-current" disabled>${pagina} / ${paginas}</button>
+                        <button class="btn btn-sm btn-light-x" data-pag="${pagina + 1}" ${pagina === paginas ? "disabled" : ""}><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>`;
+            }
+
+            ["#buscar", "#filtroCategoria", "#filtroEstado", "#orden"].forEach(s => $(s).addEventListener("input", () => { pagina = 1; render(); }));
+            document.querySelectorAll("[data-filtro-rapido]").forEach(el => el.addEventListener("click", e => {
+                e.preventDefault();
+                $("#filtroEstado").value = el.dataset.filtroRapido; pagina = 1; render();
+                $("#buscar").scrollIntoView({ behavior: "smooth", block: "center" });
+            }));
+            $("#pager").addEventListener("click", e => {
+                const b = e.target.closest("[data-pag]");
+                if (b) { pagina = +b.dataset.pag; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+            });
+
+            document.addEventListener("click", async e => {
+                const bp = e.target.closest("[data-precio]");
+                if (bp) {
+                    const art = datos.find(a => a.codigo === bp.dataset.precio);
+                    const r = await Swal.fire({
+                        title: "Cambiar precio",
+                        text: art.descripcion,
+                        input: "number",
+                        inputValue: art.precio || "",
+                        inputAttributes: { min: 0, step: "0.01", inputmode: "decimal" },
+                        showCancelButton: true, confirmButtonText: "Guardar", cancelButtonText: "Cancelar", reverseButtons: true,
+                        inputValidator: v => (v === "" || isNaN(v) || +v < 0) ? "Ingresá un precio válido" : undefined,
+                        showLoaderOnConfirm: true,
+                        preConfirm: async v => {
+                            try {
+                                const res = await fetch("?handler=Precio", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json", "XSRF-TOKEN": token },
+                                    body: JSON.stringify({ codigo: art.codigo, precio: +v })
+                                });
+                                if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Error al guardar");
+                                return +v;
+                            } catch (ex) { Swal.showValidationMessage(ex.message); }
+                        }
+                    });
+                    if (r.isConfirmed) { art.precio = r.value; render(); App.toast("Precio actualizado"); }
+                    return;
+                }
+                const be = e.target.closest("[data-eliminar]");
+                if (be) {
+                    const art = datos.find(a => a.id === +be.dataset.eliminar);
+                    if (await App.confirm({ title: "¿Eliminar este artículo?", text: art.descripcion + ". Esta acción no se puede deshacer.", confirmText: "Sí, eliminar", danger: true })) {
+                        const f = $("#formEliminar");
+                        f.action = "?handler=Eliminar&id=" + art.id;
+                        f.submit();
+                    }
+                }
+            });
+
+            render();
+        })();
+    </script>
+}

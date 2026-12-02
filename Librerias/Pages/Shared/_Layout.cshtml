@@ -1,0 +1,121 @@
+﻿@{
+    var path = Context.Request.Path.ToString().ToLowerInvariant().TrimEnd('/');
+    bool Activo(params string[] rutas) => rutas.Any(r => r == "" ? (path == "" || path == "/index") : path.StartsWith(r));
+    var esAdmin = User.EsAdmin();
+    var flashOk = TempData["Ok"] as string;
+    var flashError = TempData["Error"] as string;
+}
+<!DOCTYPE html>
+<html lang="es" data-base="@Url.Content("~/")">
+<head>
+    <partial name="_Head" />
+    <title>@ViewData["Title"] · Librerías Escuela</title>
+    @RenderSection("Styles", required: false)
+</head>
+<body class="@ViewData["BodyClass"]">
+    <div class="app">
+        <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+            <a class="sidebar-brand" asp-page="/Index">
+                <img src="~/image/logo.png" alt="Logo" />
+                <div class="brand-text">Librerías<small>Listas escolares</small></div>
+            </a>
+            <nav class="sidebar-nav">
+                <div class="nav-section">General</div>
+                <a class="side-link @(Activo("") ? "active" : "")" asp-page="/Index"><i class="fa-solid fa-house"></i> Inicio</a>
+                <a class="side-link @(Activo("/listas/create") ? "active" : "")" asp-page="/Listas/Create"><i class="fa-solid fa-circle-plus"></i> Nuevo pedido</a>
+                <a class="side-link @(Activo("/listas/index", "/listas/imprimir") || path == "/listas" ? "active" : "")" asp-page="/Listas/Index"><i class="fa-solid fa-clipboard-list"></i> @(esAdmin ? "Pedidos" : "Mis pedidos")</a>
+                @if (esAdmin)
+                {
+                    <div class="nav-section">Administración</div>
+                    <a class="side-link @(Activo("/articulos") ? "active" : "")" asp-page="/Articulos/Index"><i class="fa-solid fa-boxes-stacked"></i> Artículos y precios</a>
+                    <a class="side-link @(Activo("/usuarios") ? "active" : "")" asp-page="/Usuarios/Index"><i class="fa-solid fa-users"></i> Usuarios</a>
+                }
+                <div class="nav-section">Mi cuenta</div>
+                <a class="side-link" href="#" data-toggle="modal" data-target="#modalClave"><i class="fa-solid fa-key"></i> Cambiar clave</a>
+                <a class="side-link" asp-page="/Login" asp-page-handler="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Cerrar sesión</a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="help-card">
+                    <div class="mb-1"><i class="fa-brands fa-whatsapp mr-1" style="color:#25d366"></i> ¿Necesitás ayuda?</div>
+                    <a href="https://wa.me/5493834212333?text=Hola%2C%20necesito%20ayuda%20con%20el%20sistema%20de%20listas" target="_blank" rel="noopener">Escribinos por WhatsApp</a>
+                </div>
+            </div>
+        </aside>
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+        <div class="app-main">
+            <header class="topbar">
+                <button class="btn-icon btn-menu" type="button" data-toggle-sidebar aria-label="Abrir menú"><i class="fa-solid fa-bars"></i></button>
+                <h1 class="page-title flex-fill">@ViewData["Title"]</h1>
+                @if (!Activo("/listas/create"))
+                {
+                    <a class="btn btn-brand btn-sm d-none d-sm-inline-flex align-items-center" asp-page="/Listas/Create"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
+                }
+                <div class="dropdown">
+                    <button class="user-menu-btn" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <span class="avatar">@User.Iniciales()</span>
+                        <span class="who d-none d-md-block">
+                            <b>@User.NombreVisible()</b>
+                            <span>@(esAdmin ? "Administrador" : "Docente")</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-down small text-muted d-none d-md-inline"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-right">
+                        <div class="px-3 py-2 small text-muted text-truncate" style="max-width:240px">@User.Email()</div>
+                        <div class="dropdown-divider"></div>
+                        <a class="dropdown-item" href="#" data-toggle="modal" data-target="#modalClave"><i class="fa-solid fa-key"></i> Cambiar clave</a>
+                        <a class="dropdown-item" asp-page="/Login" asp-page-handler="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Cerrar sesión</a>
+                    </div>
+                </div>
+            </header>
+
+            <main class="app-content" role="main">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal: cambiar clave -->
+    <div id="modalClave" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="modalClaveTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <form class="modal-content" id="formCambiarClave" autocomplete="off">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalClaveTitulo"><i class="fa-solid fa-key text-brand mr-2"></i>Cambiar mi clave</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert-x danger d-none form-error mb-3"></div>
+                    <div class="form-group">
+                        <label class="req">Clave actual</label>
+                        <div class="position-relative">
+                            <input class="form-control" type="password" name="actual" required autocomplete="current-password" />
+                            <button type="button" class="toggle-pass" tabindex="-1"><i class="fa-regular fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="req">Nueva clave</label>
+                        <div class="position-relative">
+                            <input class="form-control" type="password" name="nueva" required minlength="6" autocomplete="new-password" />
+                            <button type="button" class="toggle-pass" tabindex="-1"><i class="fa-regular fa-eye"></i></button>
+                        </div>
+                        <div class="form-hint">Mínimo 6 caracteres.</div>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="req">Repetir nueva clave</label>
+                        <input class="form-control" type="password" name="repetir" required autocomplete="new-password" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-x" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-brand">Guardar clave</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="flash-data" data-msg="@(flashOk ?? flashError)" data-type="@(flashError != null ? "error" : "success")" hidden></div>
+
+    <partial name="_Scripts" />
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

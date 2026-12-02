@@ -1,0 +1,38 @@
+@model Librerias.Models.UsuarioInput
+@* Campos comunes del formulario de usuario. Los nombres se generan con prefijo "Input." *@
+@{
+    var p = "Input";
+}
+<div class="form-row">
+    <div class="form-group col-sm-6">
+        <label for="@(p)_Nombre" class="req">Nombre</label>
+        <input id="@(p)_Nombre" name="@(p).Nombre" value="@Model.Nombre" class="form-control @(ViewData.ModelState[$"{p}.Nombre"]?.Errors.Count > 0 ? "input-validation-error" : "")" autocomplete="given-name"
+               data-val="true" data-val-required="Ingresá el nombre." maxlength="100" />
+        <span class="text-danger field-validation-valid" data-valmsg-for="@(p).Nombre" data-valmsg-replace="true">@ViewData.ModelState[$"{p}.Nombre"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+    </div>
+    <div class="form-group col-sm-6">
+        <label for="@(p)_Apellido" class="req">Apellido</label>
+        <input id="@(p)_Apellido" name="@(p).Apellido" value="@Model.Apellido" class="form-control @(ViewData.ModelState[$"{p}.Apellido"]?.Errors.Count > 0 ? "input-validation-error" : "")" autocomplete="family-name"
+               data-val="true" data-val-required="Ingresá el apellido." maxlength="100" />
+        <span class="text-danger field-validation-valid" data-valmsg-for="@(p).Apellido" data-valmsg-replace="true">@ViewData.ModelState[$"{p}.Apellido"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+    </div>
+</div>
+<div class="form-group">
+    <label for="@(p)_Email" class="req">Email</label>
+    <div class="input-icon">
+        <i class="fa-regular fa-envelope"></i>
+        <input id="@(p)_Email" name="@(p).Email" type="email" value="@Model.Email" class="form-control @(ViewData.ModelState[$"{p}.Email"]?.Errors.Count > 0 ? "input-validation-error" : "")" autocomplete="email"
+               data-val="true" data-val-required="Ingresá el email." data-val-email="El email no es válido." maxlength="150" />
+    </div>
+    <span class="text-danger field-validation-valid" data-valmsg-for="@(p).Email" data-valmsg-replace="true">@ViewData.ModelState[$"{p}.Email"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+</div>
+<div class="form-row">
+    <div class="form-group col-sm-6">
+        <label for="@(p)_Dni">DNI</label>
+        <input id="@(p)_Dni" name="@(p).Dni" value="@Model.Dni" class="form-control" inputmode="numeric" maxlength="50" placeholder="Opcional" />
+    </div>
+    <div class="form-group col-sm-6">
+        <label for="@(p)_FechaNacimiento">Fecha de nacimiento</label>
+        <input id="@(p)_FechaNacimiento" name="@(p).FechaNacimiento" type="date" value="@(Model.FechaNacimiento?.ToString("yyyy-MM-dd"))" class="form-control" />
+    </div>
+</div>

@@ -1,0 +1,71 @@
+﻿@page
+@model Librerias.Pages.LoginModel
+@{
+    ViewData["Title"] = "Ingresar";
+}
+
+<div class="auth-card">
+    <div class="auth-box">
+        <img src="~/image/logo.png" alt="Librerías" class="logo" />
+        <h1>¡Hola de nuevo!</h1>
+        <p class="text-muted mb-4">Ingresá con tu email y tu clave para continuar.</p>
+
+        @if (!string.IsNullOrEmpty(Model.Mensaje))
+        {
+            <div class="alert-x danger mb-3"><i class="fa-solid fa-circle-exclamation"></i><div>@Model.Mensaje</div></div>
+        }
+        @if (Model.Registrado)
+        {
+            <div class="alert-x ok mb-3"><i class="fa-solid fa-circle-check"></i><div>¡Tu cuenta fue creada! Ya podés ingresar.</div></div>
+        }
+
+        <form method="post" novalidate>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="form-group">
+                <label for="Email">Email</label>
+                <div class="input-icon">
+                    <i class="fa-regular fa-envelope"></i>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="tu@email.com" autocomplete="username" required autofocus />
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="d-flex justify-content-between">
+                    <label for="Password">Clave</label>
+                    <a href="#" class="small fw-600" data-toggle="modal" data-target="#modalOlvido">¿Olvidaste tu clave?</a>
+                </div>
+                <div class="input-icon position-relative">
+                    <i class="fa-solid fa-lock"></i>
+                    <input asp-for="Password" type="password" class="form-control" placeholder="Tu clave" autocomplete="current-password" required />
+                    <button type="button" class="toggle-pass" tabindex="-1" aria-label="Mostrar clave"><i class="fa-regular fa-eye"></i></button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-brand btn-lg btn-block mt-4" data-loading="Ingresando...">Ingresar</button>
+        </form>
+
+        <p class="text-center text-muted mt-4 mb-0">
+            ¿Todavía no tenés cuenta? <a asp-page="/CrearUsuario" class="fw-600">Registrate</a>
+        </p>
+    </div>
+</div>
+
+<div class="modal fade" id="modalOlvido" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">¿Olvidaste tu clave?</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">No te preocupes. Escribinos y un administrador blanquea tu clave.</p>
+                <p class="text-muted small mb-0">Después de ingresar podés elegir una nueva desde el menú <b>Cambiar clave</b>.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light-x" data-dismiss="modal">Cerrar</button>
+                <a class="btn btn-brand" style="background:#25d366;border-color:#25d366" target="_blank" rel="noopener"
+                   href="https://wa.me/5493834212333?text=Hola%2C%20olvid%C3%A9%20mi%20clave%20del%20sistema%20de%20listas">
+                    <i class="fa-brands fa-whatsapp mr-1"></i> Pedir por WhatsApp
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

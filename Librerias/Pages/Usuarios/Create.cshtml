@@ -1,0 +1,54 @@
+﻿@page
+@model Librerias.Pages.Configuraciones.Usuarios.CreateModel
+@{
+    ViewData["Title"] = "Nuevo usuario";
+}
+
+<div class="breadcrumb-mini"><a asp-page="Index">Usuarios</a> / Nuevo</div>
+<div class="page-head">
+    <div>
+        <h1>Nuevo usuario</h1>
+        <p>Creá el acceso para un docente o un administrador.</p>
+    </div>
+</div>
+
+<form method="post" novalidate>
+    <div class="row">
+        <div class="col-lg-8 mb-3">
+            <div class="card-x">
+                <div class="card-x-body">
+                    <div asp-validation-summary="ModelOnly" class="alert-x danger mb-3"></div>
+                    <h2 class="form-section-title">Datos personales</h2>
+                    <partial name="_UsuarioCampos" model="Model.Input" view-data="ViewData" />
+                    <h2 class="form-section-title mt-2">Acceso</h2>
+                    <div class="form-row">
+                        <div class="form-group col-sm-6">
+                            <label asp-for="Input.Clave" class="req">Clave</label>
+                            <div class="position-relative">
+                                <input asp-for="Input.Clave" class="form-control" autocomplete="new-password" />
+                                <button type="button" class="toggle-pass" tabindex="-1"><i class="fa-regular fa-eye"></i></button>
+                            </div>
+                            <span asp-validation-for="Input.Clave" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-sm-6">
+                            <label asp-for="Input.RepetirClave" class="req"></label>
+                            <input asp-for="Input.RepetirClave" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Input.RepetirClave" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-3">
+            <partial name="_UsuarioRol" model="Model.Input" />
+        </div>
+    </div>
+    <div class="d-flex justify-content-between flex-wrap" style="gap:.5rem">
+        <a asp-page="Index" class="btn btn-light-x"><i class="fa-solid fa-arrow-left mr-2"></i>Volver</a>
+        <button type="submit" class="btn btn-brand" data-loading="Guardando..."><i class="fa-solid fa-check mr-2"></i>Crear usuario</button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

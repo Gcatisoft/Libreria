@@ -1,0 +1,4 @@
+﻿@{
+    var ruta = Convert.ToString(Context.Request.Path).ToLowerInvariant().TrimEnd('/');
+    Layout = ruta is "/login" or "/crearusuario" ? "_LoginLayout" : "_Layout";
+}

@@ -1,0 +1,447 @@
+﻿@page
+@model Librerias.Pages.Listas.CreateModel
+@{
+    ViewData["Title"] = Model.EsEdicion ? "Editar pedido" : "Nuevo pedido";
+    ViewData["BodyClass"] = "has-cart-bar";
+}
+
+<div class="breadcrumb-mini"><a asp-page="Index">Pedidos</a> / @(Model.EsEdicion ? "Editar" : "Nuevo")</div>
+<div class="page-head">
+    <div>
+        <h1>@(Model.EsEdicion ? "Editar: " + Model.Pedido.nombreLista : "Armá tu lista de útiles")</h1>
+        <p id="ayudaPaso">Elegí los artículos y las cantidades <b>totales</b> para toda la salita. Después completás los datos de la lista.</p>
+    </div>
+    <div class="stepper mb-0">
+        <div class="step active" id="step1"><span class="num">1</span> Artículos</div>
+        <div class="step-sep"></div>
+        <div class="step" id="step2"><span class="num">2</span> Datos y confirmación</div>
+    </div>
+</div>
+
+<!-- PASO 1: catálogo -->
+<div class="row" id="paso1">
+    <div class="col-lg-8 mb-3">
+        <div class="card-x">
+            <div class="card-x-body pb-2">
+                <div class="input-icon mb-3">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="search" class="form-control" id="buscar" placeholder="Buscar artículo por nombre o código..." autocomplete="off" />
+                </div>
+                <div class="chips" id="categorias"></div>
+            </div>
+            <div class="card-x-body pt-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small text-muted" id="contador"></span>
+                </div>
+                <div class="catalog-grid" id="grilla"></div>
+                <div class="empty d-none" id="sinResultados">
+                    <div class="ico"><i class="fa-solid fa-magnifying-glass"></i></div>
+                    <h3>No encontramos artículos</h3>
+                    <p class="mb-0">Probá con otra palabra o elegí "Todas" las categorías.</p>
+                </div>
+                <div class="text-center mt-3">
+                    <button type="button" class="btn btn-light-x d-none" id="verMas">Mostrar más artículos</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4 d-none d-lg-block mb-3">
+        <div class="card-x cart">
+            <div class="card-x-head">
+                <h2><i class="fa-solid fa-basket-shopping text-brand mr-2"></i>Tu pedido</h2>
+                <button type="button" class="btn btn-sm btn-light-x" data-vaciar>Vaciar</button>
+            </div>
+            <div class="cart-items" data-cart-items></div>
+            <div class="card-x-foot">
+                <div class="cart-total mb-3"><span class="text-muted">Total</span><span class="amount" data-cart-total>$ 0,00</span></div>
+                <button type="button" class="btn btn-brand btn-block btn-lg" data-continuar>Continuar <i class="fa-solid fa-arrow-right ml-2"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PASO 2: datos -->
+<div class="row d-none" id="paso2">
+    <div class="col-lg-7 mb-3">
+        <div class="card-x">
+            <div class="card-x-body">
+                <h2 class="form-section-title">Datos de la lista</h2>
+                @if (Model.EsAdmin)
+                {
+                    <div class="form-group">
+                        <label for="docente" class="req">Docente</label>
+                        <select id="docente" class="custom-select">
+                            @foreach (var d in Model.Docentes)
+                            {
+                                <option value="@d.id">@d.nombre</option>
+                            }
+                        </select>
+                        <div class="form-hint">El pedido queda a nombre de este docente.</div>
+                    </div>
+                }
+                <div class="form-row">
+                    <div class="form-group col-sm-8">
+                        <label for="nombreLista" class="req">Nombre de la lista</label>
+                        <input id="nombreLista" class="form-control" maxlength="150" placeholder="Ej: Sala de 4 - Turno mañana 2027" />
+                        <div class="invalid-feedback">Ingresá un nombre para la lista.</div>
+                    </div>
+                    <div class="form-group col-sm-4">
+                        <label for="cantidadAlumnos" class="req">Cantidad de alumnos</label>
+                        <input id="cantidadAlumnos" type="number" min="1" max="500" inputmode="numeric" class="form-control" placeholder="Ej: 25" />
+                        <div class="invalid-feedback">Entre 1 y 500.</div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-sm-6">
+                        <label for="escuela" class="req">Escuela</label>
+                        <input id="escuela" class="form-control" maxlength="150" placeholder="Nombre de la escuela" />
+                        <div class="invalid-feedback">Ingresá la escuela.</div>
+                    </div>
+                    <div class="form-group col-sm-6">
+                        <label for="salita" class="req">Salita / grado</label>
+                        <input id="salita" class="form-control" maxlength="150" placeholder="Ej: Sala Celeste" />
+                        <div class="invalid-feedback">Ingresá la salita o grado.</div>
+                    </div>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="observaciones">Observaciones</label>
+                    <textarea id="observaciones" class="form-control" rows="3" maxlength="2000" placeholder="Opcional: aclaraciones para la librería"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5 mb-3">
+        <div class="card-x">
+            <div class="card-x-head">
+                <h2><i class="fa-solid fa-receipt text-brand mr-2"></i>Resumen</h2>
+                <button type="button" class="btn btn-sm btn-light-x" data-volver><i class="fa-solid fa-pen mr-1"></i> Modificar artículos</button>
+            </div>
+            <div class="cart-items" data-cart-items></div>
+            <div class="card-x-foot">
+                <div class="summary-line"><span class="text-muted">Artículos</span><b data-cart-unidades>0</b></div>
+                <div class="summary-line"><span class="text-muted">Promedio por alumno</span><b id="porAlumno">—</b></div>
+                <div class="summary-line total"><span>Total</span><span data-cart-total>$ 0,00</span></div>
+                <button type="button" class="btn btn-brand btn-block btn-lg mt-3" id="btnConfirmar"><i class="fa-solid fa-check mr-2"></i>@(Model.EsEdicion ? "Guardar cambios" : "Confirmar pedido")</button>
+                <button type="button" class="btn btn-light-x btn-block mt-2 d-lg-none" data-volver><i class="fa-solid fa-arrow-left mr-1"></i> Volver a artículos</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barra inferior del celular -->
+<div class="mobile-cart-bar" id="barraMovil">
+    <button type="button" class="btn-icon position-relative" data-toggle="modal" data-target="#modalCarrito" aria-label="Ver pedido">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="badge-x badge-brand position-absolute" style="top:-8px;right:-10px;background:var(--brand);color:#fff" data-cart-count>0</span>
+    </button>
+    <div class="sum"><b data-cart-total>$ 0,00</b><span data-cart-resumen>Sin artículos</span></div>
+    <button type="button" class="btn btn-brand" data-continuar>Continuar <i class="fa-solid fa-arrow-right ml-1"></i></button>
+</div>
+
+<div class="modal fade" id="modalCarrito" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-basket-shopping text-brand mr-2"></i>Tu pedido</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body p-0"><div data-cart-items></div></div>
+            <div class="modal-footer d-block">
+                <div class="cart-total mb-2"><span class="text-muted">Total</span><span class="amount" data-cart-total>$ 0,00</span></div>
+                <div class="d-flex" style="gap:.5rem">
+                    <button type="button" class="btn btn-light-x" data-vaciar>Vaciar</button>
+                    <button type="button" class="btn btn-brand flex-fill" data-continuar data-dismiss="modal">Continuar <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+            const ARTICULOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Articulos));
+            const PEDIDO = @Html.Raw(Model.Pedido == null ? "null" : System.Text.Json.JsonSerializer.Serialize(Model.Pedido));
+            const ES_EDICION = @(Model.EsEdicion ? "true" : "false");
+            const USUARIO = @User.IdUsuario();
+            const CLAVE_BORRADOR = "borradorPedido:" + (ES_EDICION ? PEDIDO.id : "nuevo") + ":" + USUARIO;
+            const POR_TANDA = 48;
+            const IMG_CAT = {
+                "ADHESIVOS": "image/adhesivos.png",
+                "CUADERNOS Y BLOCKS": "image/cuadernos.png",
+                "DIDACTICOS": "image/didacticos.jpg",
+                "ESCRITURA": "image/escritura.png",
+                "MASAS Y PLASTILINAS": "image/masas.png",
+                "PAPELERIA Y MANUALIDADES": "image/manualidades.png",
+                "PINTURAS": "image/pinturas.png",
+                "VARIOS": "image/varios.png"
+            };
+            const SIN_IMG = App.url("image/producto-sin-imagen.jpg");
+            const e = App.escape;
+            const porCodigo = new Map(ARTICULOS.map(a => [a.c, a]));
+            ARTICULOS.forEach(a => a.q = App.normalize(a.n + " " + a.c));
+
+            // ---------- Estado ----------
+            let carrito = new Map();      // codigo -> cantidad
+            let categoria = "";
+            let mostrados = POR_TANDA;
+            let paso = 1;
+
+            function cargarInicial() {
+                const borrador = JSON.parse(localStorage.getItem(CLAVE_BORRADOR) || "null");
+                const base = PEDIDO ? { items: PEDIDO.items, datos: PEDIDO } : null;
+                const desde = borrador && Object.keys(borrador.items || {}).length ? borrador : base;
+                if (!desde) return;
+                const omitidos = [];
+                Object.entries(desde.items || {}).forEach(([c, n]) => {
+                    const a = porCodigo.get(c);
+                    if (a && a.p > 0 && n > 0) carrito.set(c, n); else omitidos.push(a ? a.n : c);
+                });
+                const d = desde.datos || {};
+                set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos);
+                set("escuela", d.nombreEscuela); set("salita", d.nombreSalita); set("observaciones", d.observaciones);
+                if (document.getElementById("docente")) set("docente", d.idUsuario || USUARIO);
+                if (borrador && desde === borrador) {
+                    setTimeout(() => Swal.fire({
+                        toast: true, position: "top-end", icon: "info",
+                        title: "Recuperamos el pedido que estabas armando",
+                        showConfirmButton: true, confirmButtonText: "Empezar de cero", showCloseButton: true, timer: 7000
+                    }).then(r => { if (r.isConfirmed) { localStorage.removeItem(CLAVE_BORRADOR); location.reload(); } }), 300);
+                }
+                if (omitidos.length) {
+                    setTimeout(() => Swal.fire({ icon: "warning", title: "Algunos artículos ya no están disponibles",
+                        html: "Se quitaron del pedido porque no existen o no tienen precio:<br><small>" + omitidos.map(e).join("<br>") + "</small>" }), 400);
+                }
+            }
+            function set(id, v) { const el = document.getElementById(id); if (el && v != null) el.value = v; }
+            function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
+
+            function guardarBorrador() {
+                const items = Object.fromEntries(carrito);
+                localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
+                    items,
+                    datos: {
+                        nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), nombreEscuela: val("escuela"),
+                        nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null
+                    }
+                }));
+            }
+
+            function total() { let t = 0; carrito.forEach((n, c) => t += n * porCodigo.get(c).p); return t; }
+            function unidades() { let u = 0; carrito.forEach(n => u += n); return u; }
+
+            function setCantidad(codigo, n) {
+                n = Math.max(0, Math.min(9999, parseInt(n, 10) || 0));
+                if (n === 0) carrito.delete(codigo); else carrito.set(codigo, n);
+                guardarBorrador();
+                actualizarTarjeta(codigo);
+                renderCarrito();
+            }
+
+            // ---------- Categorías ----------
+            function renderCategorias() {
+                const cuenta = {};
+                ARTICULOS.forEach(a => cuenta[a.cat || "OTROS"] = (cuenta[a.cat || "OTROS"] || 0) + 1);
+                const cats = Object.keys(cuenta).sort((a, b) => a.localeCompare(b));
+                const chip = (valor, texto, n, img) => `<button type="button" class="chip ${img ? "" : "no-img"} ${categoria === valor ? "active" : ""}" data-cat="${e(valor)}">
+                    ${img ? `<img src="${App.url(img)}" alt="">` : ""}${e(texto)} <span class="count">${n}</span></button>`;
+                document.getElementById("categorias").innerHTML =
+                    chip("", "Todas", ARTICULOS.length, null) + cats.map(c => chip(c, c.charAt(0) + c.slice(1).toLowerCase(), cuenta[c], IMG_CAT[c])).join("");
+            }
+
+            // ---------- Catálogo ----------
+            function filtrados() {
+                const q = App.normalize(document.getElementById("buscar").value.trim());
+                const tokens = q ? q.split(/\s+/) : [];
+                return ARTICULOS.filter(a => (!categoria || (a.cat || "OTROS") === categoria) && tokens.every(t => a.q.includes(t)));
+            }
+
+            function tarjeta(a) {
+                const n = carrito.get(a.c) || 0;
+                const sinPrecio = !(a.p > 0);
+                const accion = sinPrecio
+                    ? `<button type="button" class="btn btn-sm btn-light-x btn-block" disabled>Sin precio</button>`
+                    : n === 0
+                        ? `<button type="button" class="btn btn-sm btn-brand btn-block" data-add="${e(a.c)}"><i class="fa-solid fa-plus mr-1"></i> Agregar</button>`
+                        : `<div class="qty w-100 justify-content-between">
+                                <button type="button" data-menos="${e(a.c)}" aria-label="Quitar uno"><i class="fa-solid ${n === 1 ? "fa-trash" : "fa-minus"}"></i></button>
+                                <input type="number" min="0" value="${n}" data-cant="${e(a.c)}" aria-label="Cantidad">
+                                <button type="button" data-mas="${e(a.c)}" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
+                           </div>`;
+                return `<div class="product ${n ? "in-cart" : ""}" data-card="${e(a.c)}">
+                    ${n ? `<span class="in-cart-badge">${n} en el pedido</span>` : ""}
+                    <div class="img-wrap"><img loading="lazy" src="${a.img ? e(a.img) : SIN_IMG}" data-fallback alt=""></div>
+                    <div class="body">
+                        <div class="name text-truncate-2" title="${e(a.n)}">${e(a.n)}</div>
+                        <div class="code">Cód. ${e(a.c)}</div>
+                        <div class="price mt-auto">${sinPrecio ? '<span class="text-muted small">Consultar</span>' : App.money(a.p)}</div>
+                        ${accion}
+                    </div>
+                </div>`;
+            }
+
+            function renderGrilla() {
+                const lista = filtrados();
+                document.getElementById("grilla").innerHTML = lista.slice(0, mostrados).map(tarjeta).join("");
+                document.getElementById("sinResultados").classList.toggle("d-none", lista.length > 0);
+                document.getElementById("verMas").classList.toggle("d-none", lista.length <= mostrados);
+                document.getElementById("contador").textContent = lista.length === 1 ? "1 artículo" : App.num(lista.length) + " artículos";
+            }
+
+            function actualizarTarjeta(codigo) {
+                const vieja = document.querySelector(`[data-card="${CSS.escape(codigo)}"]`);
+                if (!vieja) return;
+                const tmp = document.createElement("div");
+                tmp.innerHTML = tarjeta(porCodigo.get(codigo));
+                const nueva = tmp.firstElementChild;
+                vieja.replaceWith(nueva);
+            }
+
+            // ---------- Carrito ----------
+            function renderCarrito() {
+                const items = [...carrito.entries()].map(([c, n]) => ({ a: porCodigo.get(c), n })).sort((x, y) => x.a.n.localeCompare(y.a.n));
+                const html = items.length === 0
+                    ? `<div class="empty py-4"><div class="ico"><i class="fa-solid fa-basket-shopping"></i></div><h3>Tu pedido está vacío</h3><p class="mb-0 small">Agregá artículos desde el catálogo.</p></div>`
+                    : items.map(({ a, n }) => `
+                        <div class="cart-item">
+                            <img class="thumb thumb-sm" src="${a.img ? e(a.img) : SIN_IMG}" data-fallback alt="">
+                            <div class="info"><b class="text-truncate-2">${e(a.n)}</b><span>${App.money(a.p)} c/u · <b class="text-dark" style="display:inline">${App.money(a.p * n)}</b></span></div>
+                            <div class="qty qty-sm">
+                                <button type="button" data-menos="${e(a.c)}" aria-label="Quitar uno"><i class="fa-solid ${n === 1 ? "fa-trash" : "fa-minus"}"></i></button>
+                                <input type="number" min="0" value="${n}" data-cant="${e(a.c)}" aria-label="Cantidad">
+                                <button type="button" data-mas="${e(a.c)}" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
+                            </div>
+                        </div>`).join("");
+                document.querySelectorAll("[data-cart-items]").forEach(el => el.innerHTML = html);
+                const t = total(), u = unidades();
+                document.querySelectorAll("[data-cart-total]").forEach(el => el.textContent = App.money(t));
+                document.querySelectorAll("[data-cart-count]").forEach(el => el.textContent = carrito.size);
+                document.querySelectorAll("[data-cart-unidades]").forEach(el => el.textContent = App.num(u));
+                document.querySelectorAll("[data-cart-resumen]").forEach(el => el.textContent = carrito.size ? `${carrito.size} artículos · ${App.num(u)} unidades` : "Sin artículos");
+                document.querySelectorAll("[data-continuar]").forEach(b => b.disabled = carrito.size === 0);
+                const alumnos = parseInt(val("cantidadAlumnos"), 10);
+                document.getElementById("porAlumno").textContent = alumnos > 0 ? App.money(t / alumnos) : "—";
+            }
+
+            // ---------- Pasos ----------
+            function irAPaso(n) {
+                if (n === 2 && carrito.size === 0) { App.toast("Agregá al menos un artículo", "warning"); return; }
+                paso = n;
+                document.getElementById("paso1").classList.toggle("d-none", n !== 1);
+                document.getElementById("paso2").classList.toggle("d-none", n !== 2);
+                document.getElementById("barraMovil").classList.toggle("d-none", n !== 1);
+                document.body.classList.toggle("has-cart-bar", n === 1);
+                document.getElementById("step1").className = "step " + (n === 1 ? "active" : "done");
+                document.getElementById("step2").className = "step " + (n === 2 ? "active" : "");
+                document.querySelector("#step1 .num").innerHTML = n === 1 ? "1" : '<i class="fa-solid fa-check"></i>';
+                document.getElementById("ayudaPaso").innerHTML = n === 1
+                    ? "Elegí los artículos y las cantidades <b>totales</b> para toda la salita. Después completás los datos de la lista."
+                    : "Completá los datos de la lista y revisá el resumen antes de confirmar.";
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                if (n === 2) setTimeout(() => document.getElementById(val("nombreLista") ? "cantidadAlumnos" : "nombreLista").focus({ preventScroll: true }), 300);
+            }
+
+            // ---------- Eventos ----------
+            document.addEventListener("click", ev => {
+                const t = ev.target.closest("[data-add],[data-mas],[data-menos],[data-cat],[data-continuar],[data-volver],[data-vaciar]");
+                if (!t) return;
+                if (t.dataset.add) { setCantidad(t.dataset.add, 1); App.toast("Agregado al pedido"); }
+                else if (t.dataset.mas) setCantidad(t.dataset.mas, (carrito.get(t.dataset.mas) || 0) + 1);
+                else if (t.dataset.menos) setCantidad(t.dataset.menos, (carrito.get(t.dataset.menos) || 0) - 1);
+                else if (t.hasAttribute("data-cat")) { categoria = t.dataset.cat; mostrados = POR_TANDA; renderCategorias(); renderGrilla(); }
+                else if (t.hasAttribute("data-continuar")) irAPaso(2);
+                else if (t.hasAttribute("data-volver")) irAPaso(1);
+                else if (t.hasAttribute("data-vaciar")) {
+                    App.confirm({ title: "¿Vaciar el pedido?", text: "Se van a quitar todos los artículos.", confirmText: "Sí, vaciar", danger: true })
+                        .then(ok => { if (ok) { carrito.clear(); guardarBorrador(); renderGrilla(); renderCarrito(); } });
+                }
+            });
+            document.addEventListener("change", ev => {
+                const c = ev.target.dataset && ev.target.dataset.cant;
+                if (c) setCantidad(c, ev.target.value);
+            });
+
+            let tBuscar;
+            document.getElementById("buscar").addEventListener("input", () => {
+                clearTimeout(tBuscar);
+                tBuscar = setTimeout(() => { mostrados = POR_TANDA; renderGrilla(); }, 150);
+            });
+            document.getElementById("verMas").addEventListener("click", () => { mostrados += POR_TANDA; renderGrilla(); });
+            ["nombreLista", "cantidadAlumnos", "escuela", "salita", "observaciones", "docente"].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener("input", () => { el.classList.remove("is-invalid"); guardarBorrador(); if (id === "cantidadAlumnos") renderCarrito(); });
+            });
+
+            // ---------- Guardar ----------
+            document.getElementById("btnConfirmar").addEventListener("click", async () => {
+                const req = [["nombreLista", v => v.length > 0], ["cantidadAlumnos", v => +v >= 1 && +v <= 500 && Number.isInteger(+v)], ["escuela", v => v.length > 0], ["salita", v => v.length > 0]];
+                let primero = null;
+                req.forEach(([id, ok]) => {
+                    const valido = ok(val(id));
+                    document.getElementById(id).classList.toggle("is-invalid", !valido);
+                    if (!valido && !primero) primero = id;
+                });
+                if (primero) { document.getElementById(primero).focus(); return; }
+                if (carrito.size === 0) { irAPaso(1); return; }
+
+                const alumnos = parseInt(val("cantidadAlumnos"), 10);
+                const pocos = [...carrito.entries()].filter(([, n]) => n < alumnos).length;
+                if (pocos > 0) {
+                    const ok = await App.confirm({
+                        title: "Revisá las cantidades", icon: "question",
+                        text: `${pocos} artículo(s) tienen menos unidades que alumnos (${alumnos}), así que no todos los alumnos los van a recibir. Recordá que las cantidades son el total de la salita. ¿Querés confirmar igual?`,
+                        confirmText: "Sí, confirmar"
+                    });
+                    if (!ok) return;
+                }
+
+                const btn = document.getElementById("btnConfirmar");
+                const texto = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm mr-2" style="color:#fff"></span>Guardando...';
+                try {
+                    const r = await App.api("api/pedidos/guardarAlumnos", {
+                        method: "POST",
+                        body: {
+                            pedidoId: ES_EDICION ? PEDIDO.id : 0,
+                            nombreLista: val("nombreLista"),
+                            cantidadAlumnos: alumnos,
+                            idUsuario: val("docente") ? +val("docente") : null,
+                            nombreEscuela: val("escuela"),
+                            nombreSalita: val("salita"),
+                            observaciones: val("observaciones"),
+                            detalles: [...carrito.entries()].map(([c, n]) => ({ codigoArticulo: c, cantidad: n, precio: porCodigo.get(c).p }))
+                        }
+                    });
+                    localStorage.removeItem(CLAVE_BORRADOR);
+                    const res = await Swal.fire({
+                        icon: "success",
+                        title: ES_EDICION ? "¡Cambios guardados!" : "¡Pedido confirmado!",
+                        text: "Ya podés ver el reparto por alumno o imprimir las hojas.",
+                        showDenyButton: true,
+                        confirmButtonText: "Ver pedido",
+                        denyButtonText: "Imprimir hojas",
+                        denyButtonColor: "#374151",
+                        allowOutsideClick: false
+                    });
+                    if (res.isDenied) window.open(App.url("Listas/Imprimir?id=" + r.pedidoId), "_blank");
+                    location.href = App.url("Listas/Index?ver=" + r.pedidoId);
+                } catch (ex) {
+                    App.error(ex.message, "No se pudo guardar el pedido");
+                    btn.disabled = false;
+                    btn.innerHTML = texto;
+                }
+            });
+
+            // ---------- Inicio ----------
+            cargarInicial();
+            renderCategorias();
+            renderGrilla();
+            renderCarrito();
+            // Si se edita un pedido, se arranca mostrando el resumen.
+            if (ES_EDICION) irAPaso(2);
+        })();
+    </script>
+}

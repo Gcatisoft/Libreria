@@ -1,0 +1,156 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Inicio";
+    var ar = new System.Globalization.CultureInfo("es-AR");
+    var nombre = User.NombreVisible().Split(' ')[0];
+    var hora = DateTime.Now.Hour;
+    var saludo = hora < 12 ? "Buen día" : hora < 20 ? "Buenas tardes" : "Buenas noches";
+}
+
+<div class="page-head">
+    <div>
+        <h1>@saludo, @nombre 👋</h1>
+        <p>@(Model.EsAdmin ? "Este es el resumen general del sistema." : "Desde acá armás y seguís las listas de útiles de tus salitas.")</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div><div class="lbl">@(Model.EsAdmin ? "Pedidos" : "Mis pedidos")</div><div class="val">@Model.CantPedidos</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-sack-dollar"></i></div><div class="min-w-0"><div class="lbl">Importe total</div><div class="val text-truncate">@Model.Importe.ToString("C0", ar)</div></div></div></div>
+    @if (Model.EsAdmin)
+    {
+        <div class="col-6 col-xl-3 mb-3"><a asp-page="/Articulos/Index" class="stat text-reset"><div class="ico ico-violet"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="lbl">Artículos</div><div class="val">@Model.CantArticulos.ToString("N0", ar)</div></div></a></div>
+        <div class="col-6 col-xl-3 mb-3"><a asp-page="/Usuarios/Index" class="stat text-reset"><div class="ico ico-info"><i class="fa-solid fa-users"></i></div><div><div class="lbl">Usuarios activos</div><div class="val">@Model.CantUsuarios</div></div></a></div>
+    }
+    else
+    {
+        <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-children"></i></div><div><div class="lbl">Alumnos</div><div class="val">@Model.Alumnos</div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-violet"><i class="fa-solid fa-calculator"></i></div><div class="min-w-0"><div class="lbl">Promedio por alumno</div><div class="val text-truncate">@((Model.Alumnos > 0 ? Model.Importe / Model.Alumnos : 0).ToString("C0", ar))</div></div></div></div>
+    }
+</div>
+
+<div class="row">
+    <div class="col-md-6 col-xl-4 mb-3">
+        <a asp-page="/Listas/Create" class="quick-action" style="border-color:var(--brand);background:var(--brand-50)">
+            <div class="ico" style="background:var(--brand);color:#fff"><i class="fa-solid fa-plus"></i></div>
+            <div><b>Armar un pedido nuevo</b><span>Elegí artículos del catálogo y repartilos por alumno.</span></div>
+        </a>
+    </div>
+    <div class="col-md-6 col-xl-4 mb-3">
+        <a asp-page="/Listas/Index" class="quick-action">
+            <div class="ico ico-info"><i class="fa-solid fa-list-check"></i></div>
+            <div><b>@(Model.EsAdmin ? "Ver todos los pedidos" : "Ver mis pedidos")</b><span>Consultá, editá, duplicá o imprimí tus listas.</span></div>
+        </a>
+    </div>
+    @if (Model.EsAdmin)
+    {
+        <div class="col-md-6 col-xl-4 mb-3">
+            <a asp-page="/Articulos/Index" class="quick-action">
+                <div class="ico ico-ok"><i class="fa-solid fa-tags"></i></div>
+                <div><b>Actualizar precios</b><span>Cambiá precios, fotos y artículos del catálogo.</span></div>
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="col-md-6 col-xl-4 mb-3">
+            <a href="#" class="quick-action" data-toggle="modal" data-target="#modalComoFunciona">
+                <div class="ico ico-violet"><i class="fa-regular fa-circle-question"></i></div>
+                <div><b>¿Cómo funciona?</b><span>Mirá los pasos para armar una lista en 1 minuto.</span></div>
+            </a>
+        </div>
+    }
+</div>
+
+<div class="row">
+    <div class="col-xl-8 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head">
+                <h2>Últimos pedidos</h2>
+                <a asp-page="/Listas/Index" class="small fw-600">Ver todos <i class="fa-solid fa-arrow-right ml-1"></i></a>
+            </div>
+            @if (Model.Recientes.Count == 0)
+            {
+                <div class="empty">
+                    <div class="ico"><i class="fa-solid fa-clipboard-list"></i></div>
+                    <h3>Todavía no hay pedidos</h3>
+                    <p>Cuando confirmes tu primera lista la vas a ver acá.</p>
+                    <a asp-page="/Listas/Create" class="btn btn-brand"><i class="fa-solid fa-plus mr-2"></i>Crear pedido</a>
+                </div>
+            }
+            else
+            {
+                <table class="table-x table-cards">
+                    <thead><tr><th>Lista</th><th>Fecha</th><th class="text-right">Alumnos</th><th class="text-right">Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.Recientes)
+                        {
+                            <tr class="cursor-pointer" onclick="location.href='@Url.Page("/Listas/Index", new { ver = p.Id })'">
+                                <td class="cell-main">
+                                    <div class="fw-600">@p.NombreLista</div>
+                                    <div class="small text-muted">@p.NombreEscuela@(Model.EsAdmin && p.Usuarios != null ? $" · {p.Usuarios.Nombre} {p.Usuarios.Apellido}" : "")</div>
+                                </td>
+                                <td data-label="Fecha">@p.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Alumnos" class="text-right">@p.CantidadAlumnos</td>
+                                <td data-label="Total" class="text-right fw-700">@p.ImporteTotal.ToString("C2", ar)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="col-xl-4 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2>Artículos más pedidos</h2></div>
+            @if (Model.MasPedidos.Count == 0)
+            {
+                <div class="card-x-body text-muted small">Aparecen cuando haya pedidos cargados.</div>
+            }
+            else
+            {
+                <div>
+                    @{ var max = Model.MasPedidos.Max(t => t.Cantidad); var i = 0; }
+                    @foreach (var t in Model.MasPedidos)
+                    {
+                        i++;
+                        <div class="cart-item">
+                            <span class="fw-700 text-muted" style="width:18px">@i</span>
+                            <img class="thumb thumb-sm" src="@(string.IsNullOrWhiteSpace(t.Imagen) ? Url.Content("~/image/producto-sin-imagen.jpg") : t.Imagen)" data-fallback alt="" />
+                            <div class="info">
+                                <b class="text-truncate-2">@t.Descripcion</b>
+                                <div class="progress mt-1" style="height:6px;border-radius:6px">
+                                    <div class="progress-bar" style="width:@((t.Cantidad * 100 / Math.Max(1, max)))%;background:var(--brand)"></div>
+                                </div>
+                            </div>
+                            <span class="fw-700">@t.Cantidad.ToString("N0", ar)</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalComoFunciona" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">¿Cómo armo una lista?</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <ol class="pl-3 mb-0">
+                    <li class="mb-2"><b>Elegí los artículos.</b> Buscalos por nombre o por categoría y tocá <i>Agregar</i>.</li>
+                    <li class="mb-2"><b>Indicá cantidades totales</b> para toda la salita (por ejemplo, 25 lápices para 25 alumnos).</li>
+                    <li class="mb-2"><b>Completá los datos:</b> nombre de la lista, escuela, salita y cantidad de alumnos.</li>
+                    <li><b>Confirmá.</b> El sistema reparte los artículos y calcula cuánto paga cada alumno. Después podés imprimir una hoja por alumno.</li>
+                </ol>
+            </div>
+            <div class="modal-footer">
+                <a asp-page="/Listas/Create" class="btn btn-brand">Empezar ahora</a>
+            </div>
+        </div>
+    </div>
+</div>

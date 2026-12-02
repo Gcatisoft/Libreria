@@ -1,0 +1,22 @@
+@model Librerias.Models.UsuarioInput
+@{
+    var bloqueado = ViewData["RolBloqueado"] as bool? == true;
+}
+<div class="card-x">
+    <div class="card-x-body">
+        <h2 class="form-section-title">Rol</h2>
+        <label class="d-flex align-items-start p-3 border rounded mb-2 cursor-pointer" style="gap:.75rem;border-radius:12px!important">
+            <input type="radio" name="Input.Admin" value="false" class="mt-1" @(Model.Admin ? "" : "checked") @(bloqueado ? "disabled" : "") />
+            <span><b class="d-block"><i class="fa-solid fa-chalkboard-user text-primary mr-1"></i> Docente</b><span class="small text-muted font-weight-normal">Arma y consulta sus propios pedidos.</span></span>
+        </label>
+        <label class="d-flex align-items-start p-3 border rounded cursor-pointer" style="gap:.75rem;border-radius:12px!important">
+            <input type="radio" name="Input.Admin" value="true" class="mt-1" @(Model.Admin ? "checked" : "") @(bloqueado ? "disabled" : "") />
+            <span><b class="d-block"><i class="fa-solid fa-shield-halved text-brand mr-1"></i> Administrador</b><span class="small text-muted font-weight-normal">Ve todos los pedidos y administra artículos, precios y usuarios.</span></span>
+        </label>
+        @if (bloqueado)
+        {
+            <input type="hidden" name="Input.Admin" value="@(Model.Admin ? "true" : "false")" />
+            <div class="form-hint mt-2"><i class="fa-solid fa-circle-info mr-1"></i>No podés cambiar tu propio rol.</div>
+        }
+    </div>
+</div>

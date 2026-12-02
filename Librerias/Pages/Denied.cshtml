@@ -1,0 +1,14 @@
+@page
+@model Librerias.Pages.DeniedModel
+@{
+    ViewData["Title"] = "Sin permiso";
+}
+
+<div class="card-x mx-auto" style="max-width:560px">
+    <div class="empty">
+        <div class="ico"><i class="fa-solid fa-lock"></i></div>
+        <h3>No tenés permiso para entrar acá</h3>
+        <p>Esta sección es solo para administradores. Si creés que deberías tener acceso, pedíselo al administrador del sistema.</p>
+        <a asp-page="/Index" class="btn btn-brand mt-2"><i class="fa-solid fa-house mr-2"></i>Volver al inicio</a>
+    </div>
+</div>

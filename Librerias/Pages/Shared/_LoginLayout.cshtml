@@ -1,0 +1,29 @@
+﻿<!DOCTYPE html>
+<html lang="es" data-base="@Url.Content("~/")">
+<head>
+    <partial name="_Head" />
+    <title>@ViewData["Title"] · Librerías Escuela</title>
+</head>
+<body>
+    <div class="auth">
+        <section class="auth-side">
+            <div>
+                <span class="badge-x badge-brand mb-3"><i class="fa-solid fa-graduation-cap"></i> Listas escolares</span>
+                <h2>Armá la lista de útiles de tu salita en minutos.</h2>
+                <p class="mb-3">Elegí los artículos del catálogo, indicá la cantidad de alumnos y el sistema reparte el pedido y calcula cuánto paga cada familia.</p>
+                <div class="feature"><i class="fa-solid fa-circle-check"></i> Catálogo con precios actualizados</div>
+                <div class="feature"><i class="fa-solid fa-circle-check"></i> Reparto automático por alumno</div>
+                <div class="feature"><i class="fa-solid fa-circle-check"></i> Hojas listas para imprimir</div>
+            </div>
+        </section>
+        <section class="auth-main">
+            @RenderBody()
+        </section>
+    </div>
+    <a href="https://wa.me/5493834212333?text=Hola%2C%20estoy%20interesado" class="float-wa" target="_blank" rel="noopener" aria-label="WhatsApp">
+        <i class="fa-brands fa-whatsapp"></i>
+    </a>
+    <partial name="_Scripts" />
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

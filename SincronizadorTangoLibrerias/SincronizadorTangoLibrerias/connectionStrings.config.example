@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<connectionStrings>
+  <add name="Tango" connectionString="Server=SERVIDOR\INSTANCIA;Database=BASE_TANGO;User Id=USUARIO;Password=CLAVE;" />
+</connectionStrings>

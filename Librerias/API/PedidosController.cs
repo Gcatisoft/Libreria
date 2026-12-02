@@ -1,0 +1,236 @@
+﻿using Librerias.Models;
+using Librerias.Utilidades;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Librerias.API
+{
+    [Route("api/pedidos")]
+    [Authorize]
+    [ApiController]
+    public class PedidosController : ControllerBase
+    {
+        private readonly LibreriasContext _context;
+
+        public PedidosController(LibreriasContext context)
+        {
+            _context = context;
+        }
+
+        private bool PuedeVer(Pedido p) => User.EsAdmin() || p.IdUsuarioCreo == User.IdUsuario();
+
+        /// <summary>Crea (PedidoId = 0) o modifica un pedido y reparte los articulos entre los alumnos.</summary>
+        [HttpPost("guardarAlumnos")]
+        public async Task<IActionResult> GuardarAlumnos([FromBody] PedidoCompletoRequest data)
+        {
+            if (data == null)
+                return BadRequest(new { message = "Datos no válidos." });
+            if (data.Detalles == null || data.Detalles.Count == 0)
+                return BadRequest(new { message = "Agregá al menos un artículo." });
+            if (data.CantidadAlumnos < 1 || data.CantidadAlumnos > 500)
+                return BadRequest(new { message = "La cantidad de alumnos debe estar entre 1 y 500." });
+            if (string.IsNullOrWhiteSpace(data.NombreLista))
+                return BadRequest(new { message = "Ingresá un nombre para la lista." });
+
+            // Un docente solo carga pedidos a su nombre; el administrador puede elegir el docente.
+            int idUsuario = User.IdUsuario();
+            if (User.EsAdmin() && data.IdUsuario.HasValue && data.IdUsuario.Value > 0)
+            {
+                if (!await _context.Usuarios.AnyAsync(u => u.Id == data.IdUsuario.Value))
+                    return BadRequest(new { message = "El docente elegido no existe." });
+                idUsuario = data.IdUsuario.Value;
+            }
+
+            // Se agrupan los codigos repetidos y se toman los precios vigentes de la base.
+            var items = data.Detalles
+                .Where(d => !string.IsNullOrWhiteSpace(d.CodigoArticulo) && d.Cantidad > 0)
+                .GroupBy(d => d.CodigoArticulo.Trim())
+                .Select(g => new { Codigo = g.Key, Cantidad = g.Sum(x => x.Cantidad) })
+                .ToList();
+            if (items.Count == 0)
+                return BadRequest(new { message = "Las cantidades deben ser mayores a cero." });
+
+            var codigos = items.Select(i => i.Codigo).ToList();
+            var precios = await _context.Precios.Where(p => codigos.Contains(p.Codigo))
+                .ToDictionaryAsync(p => p.Codigo, p => p.Precio);
+            var faltantes = codigos.Where(c => !precios.ContainsKey(c)).ToList();
+            if (faltantes.Count > 0)
+                return BadRequest(new { message = "Estos artículos no tienen precio cargado: " + string.Join(", ", faltantes) });
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+
+            Pedido pedido;
+            if (data.PedidoId > 0)
+            {
+                pedido = await _context.Pedido.FirstOrDefaultAsync(p => p.Id == data.PedidoId);
+                if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+                if (!PuedeVer(pedido)) return Forbid();
+
+                _context.PedidoAlumnos.RemoveRange(_context.PedidoAlumnos.Where(a => a.IdPedido == pedido.Id));
+                _context.PedidoDetalles.RemoveRange(_context.PedidoDetalles.Where(d => d.IdPedido == pedido.Id));
+                if (User.EsAdmin()) pedido.IdUsuarioCreo = idUsuario;
+            }
+            else
+            {
+                pedido = new Pedido { Fecha = DateTime.Now, IdUsuarioCreo = idUsuario };
+                _context.Pedido.Add(pedido);
+            }
+
+            pedido.NombreLista = data.NombreLista.Trim();
+            pedido.CantidadAlumnos = data.CantidadAlumnos;
+            pedido.NombreEscuela = data.NombreEscuela?.Trim();
+            pedido.NombreSalita = data.NombreSalita?.Trim();
+            pedido.Observaciones = data.Observaciones?.Trim();
+            pedido.ImporteTotal = items.Sum(i => i.Cantidad * precios[i.Codigo]);
+            await _context.SaveChangesAsync();
+
+            foreach (var it in items)
+            {
+                _context.PedidoDetalles.Add(new PedidoDetalle
+                {
+                    IdPedido = pedido.Id,
+                    CodigoArticulo = it.Codigo,
+                    Cantidad = it.Cantidad,
+                    Precio = precios[it.Codigo]
+                });
+            }
+
+            // Reparto: primero una base igual para todos y los restos a quien menos acumula.
+            var alumnos = Enumerable.Range(1, data.CantidadAlumnos)
+                .Select(id => new AsignacionAlumno { AlumnoId = id })
+                .ToList();
+
+            foreach (var it in items.OrderByDescending(i => precios[i.Codigo]))
+            {
+                var precio = precios[it.Codigo];
+                int basePorAlumno = it.Cantidad / data.CantidadAlumnos;
+                int resto = it.Cantidad % data.CantidadAlumnos;
+
+                if (basePorAlumno > 0)
+                    foreach (var a in alumnos)
+                        a.Agregar(it.Codigo, basePorAlumno, precio);
+
+                if (resto > 0)
+                {
+                    var pq = new PriorityQueue<int, decimal>();
+                    for (int idx = 0; idx < alumnos.Count; idx++)
+                        pq.Enqueue(idx, alumnos[idx].TotalValor);
+                    for (int k = 0; k < resto; k++)
+                    {
+                        pq.TryDequeue(out int idxMin, out _);
+                        alumnos[idxMin].Agregar(it.Codigo, 1, precio);
+                        pq.Enqueue(idxMin, alumnos[idxMin].TotalValor);
+                    }
+                }
+            }
+
+            foreach (var a in alumnos)
+                foreach (var kv in a.CantidadesPorItem)
+                    _context.PedidoAlumnos.Add(new PedidoAlumnos
+                    {
+                        NumeroAlumno = a.AlumnoId,
+                        IdPedido = pedido.Id,
+                        CodigoArticulo = kv.Key,
+                        Cantidad = kv.Value,
+                        Precio = precios[kv.Key]
+                    });
+
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return Ok(new { message = "Pedido guardado correctamente.", pedidoId = pedido.Id });
+        }
+
+        [HttpGet("detalle/{id}")]
+        public async Task<IActionResult> ObtenerDetallePedido(int id)
+        {
+            var pedido = await _context.Pedido.Include(p => p.Usuarios).FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+            if (!PuedeVer(pedido)) return Forbid();
+
+            var detalles = await (from d in _context.PedidoDetalles
+                                  where d.IdPedido == id
+                                  join a in _context.Articulos on d.CodigoArticulo equals a.Codigo into arts
+                                  from a in arts.DefaultIfEmpty()
+                                  orderby a.Descripcion
+                                  select new
+                                  {
+                                      codigoArticulo = d.CodigoArticulo,
+                                      cantidad = d.Cantidad,
+                                      precio = d.Precio,
+                                      subtotal = d.Cantidad * d.Precio,
+                                      imagen = a != null ? a.Imagen : null,
+                                      categoria = a != null ? a.Categoria : null,
+                                      nombreArticulo = a != null ? a.Descripcion : d.CodigoArticulo
+                                  }).ToListAsync();
+
+            var alumnos = await _context.PedidoAlumnos
+                .Where(g => g.IdPedido == id)
+                .GroupBy(g => g.NumeroAlumno)
+                .Select(grp => new
+                {
+                    numero = grp.Key,
+                    monto = grp.Sum(x => x.Cantidad * x.Precio),
+                    articulos = grp.Sum(x => x.Cantidad)
+                })
+                .OrderBy(a => a.numero)
+                .ToListAsync();
+
+            return Ok(new
+            {
+                id = pedido.Id,
+                nombreLista = pedido.NombreLista,
+                fecha = pedido.Fecha,
+                cantidadAlumnos = pedido.CantidadAlumnos,
+                importeTotal = pedido.ImporteTotal,
+                idUsuario = pedido.IdUsuarioCreo,
+                docente = pedido.Usuarios == null ? "" : $"{pedido.Usuarios.Nombre} {pedido.Usuarios.Apellido}".Trim(),
+                nombreEscuela = pedido.NombreEscuela,
+                nombreSalita = pedido.NombreSalita,
+                observaciones = pedido.Observaciones,
+                detalles,
+                alumnos
+            });
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Eliminar(int id)
+        {
+            var pedido = await _context.Pedido.FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+            if (!PuedeVer(pedido)) return Forbid();
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            _context.PedidoAlumnos.RemoveRange(_context.PedidoAlumnos.Where(a => a.IdPedido == id));
+            _context.PedidoDetalles.RemoveRange(_context.PedidoDetalles.Where(d => d.IdPedido == id));
+            _context.Pedido.Remove(pedido);
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Ok(new { message = "Pedido eliminado." });
+        }
+
+        public class PedidoCompletoRequest
+        {
+            public int PedidoId { get; set; }
+            public string NombreLista { get; set; }
+            public int CantidadAlumnos { get; set; }
+            public int? IdUsuario { get; set; }
+            public string NombreEscuela { get; set; }
+            public string NombreSalita { get; set; }
+            public string Observaciones { get; set; }
+            public List<DetalleDTO> Detalles { get; set; } = new();
+        }
+
+        public class DetalleDTO
+        {
+            public string CodigoArticulo { get; set; }
+            public int Cantidad { get; set; }
+            public decimal Precio { get; set; }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Algo salió mal";
+    Layout = User.Identity?.IsAuthenticated == true ? "_Layout" : "_LoginLayout";
+}
+
+<div class="auth-card mx-auto" style="max-width:520px">
+    <div class="card-x">
+        <div class="empty">
+            <div class="ico" style="background:var(--danger-50);color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <h3>Algo salió mal</h3>
+            <p>Ocurrió un error inesperado. Probá de nuevo en unos segundos; si se repite, avisanos por WhatsApp.</p>
+            @if (Model.ShowRequestId)
+            {
+                <p class="small text-muted">Código de referencia: <code>@Model.RequestId</code></p>
+            }
+            <a href="~/" class="btn btn-brand mt-2"><i class="fa-solid fa-house mr-2"></i>Ir al inicio</a>
+        </div>
+    </div>
+</div>
