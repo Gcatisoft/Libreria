@@ -393,6 +393,11 @@ textarea.form-control { min-height: 90px; }
 @media (min-width: 992px) { .auth-main { background: #fff; } }
 .auth-card { width: 100%; max-width: 420px; }
 .auth-card .logo { height: 64px; margin-bottom: 1.5rem; }
+.auth-card .logo-login {
+    width: 160px; height: 160px; object-fit: contain; margin-bottom: 1.25rem;
+    border-radius: 50%; background: #fff; box-shadow: 0 10px 30px rgba(240, 138, 36, .25);
+}
+@media (max-width: 575.98px) { .auth-card .logo-login { width: 130px; height: 130px; } }
 .auth-card h1 { font-size: 1.6rem; margin-bottom: .3rem; }
 .auth-card.wide { max-width: 560px; }
 .auth-box { background: #fff; border-radius: 18px; padding: 1.75rem; box-shadow: var(--shadow); }
