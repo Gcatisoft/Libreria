@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/.env
+**/.keys/
+**/.vs/
+supabase/02_data.sql
+SincronizadorTangoLibrerias/
+.git/

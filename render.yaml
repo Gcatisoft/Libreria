@@ -1,0 +1,16 @@
+# Render Blueprint: New > Blueprint > elegir este repositorio.
+services:
+  - type: web
+    name: libreria-delnorte
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /Login
+    envVars:
+      - key: ConnectionStrings__db
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

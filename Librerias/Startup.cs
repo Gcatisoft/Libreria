@@ -120,12 +120,14 @@ namespace Librerias
             });
 
             services.AddAWSService<IAmazonS3>();
-            if (_env.IsDevelopment())
+            // S3 solo en AWS Lambda. En localhost, Docker o Render las claves de las
+            // cookies de login se guardan en una carpeta (DATAPROTECTION_DIR o ".keys").
+            var enLambda = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME"));
+            if (_env.IsDevelopment() || !enLambda)
             {
-                // En localhost no hay credenciales de AWS: las claves de las cookies
-                // de login se guardan en una carpeta local.
-                services.AddDataProtection().PersistKeysToFileSystem(
-                    new System.IO.DirectoryInfo(System.IO.Path.Combine(_env.ContentRootPath, ".keys")));
+                var dir = Environment.GetEnvironmentVariable("DATAPROTECTION_DIR")
+                          ?? System.IO.Path.Combine(_env.ContentRootPath, ".keys");
+                services.AddDataProtection().PersistKeysToFileSystem(new System.IO.DirectoryInfo(dir));
             }
             else
             {
@@ -156,6 +158,11 @@ namespace Librerias
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env) {
+            // Detras del proxy de Render/Docker: tomar el esquema https real.
+            var fwd = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto };
+            fwd.KnownIPNetworks.Clear();
+            fwd.KnownProxies.Clear();
+            app.UseForwardedHeaders(fwd);
             app.UseSession();
             if (env.IsDevelopment()) {
                 app.UseDeveloperExceptionPage();
