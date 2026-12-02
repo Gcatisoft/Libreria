@@ -208,7 +208,7 @@ namespace Librerias.API
         /// <summary>PDF del pedido (resumen + hoja por alumno con fondos de nene/nena).</summary>
         [HttpGet("{id}/pdf")]
         public async Task<IActionResult> Pdf(int id, int? nenes, int fondoNene = 0, int fondoNena = 0,
-                                             bool resumen = true, int? alumno = null, bool descargar = false)
+                                             bool resumen = true, int? alumno = null, bool descargar = false, string hojas = null)
         {
             var pedido = await _context.Pedido.Include(p => p.Usuarios).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
             if (pedido == null) return NotFound(new { message = "El pedido no existe." });
@@ -220,7 +220,8 @@ namespace Librerias.API
                 FondoNene = fondoNene,
                 FondoNena = fondoNena,
                 Resumen = resumen,
-                Alumno = alumno
+                Alumno = alumno,
+                Hojas = hojas
             }, _env.WebRootPath);
 
             if (descargar) return File(pdf, "application/pdf", archivo);

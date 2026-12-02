@@ -21,6 +21,28 @@ namespace Librerias.Utilidades
         public int FondoNena { get; set; }
         public bool Resumen { get; set; } = true;
         public int? Alumno { get; set; }
+
+        /// <summary>
+        /// Fondo elegido hoja por hoja, en orden de alumno y separado por comas: "e3,a1,e5,...".
+        /// "e" = nene, "a" = nena; el numero (1 a 5) es el diseno. Si falta o es invalido
+        /// para un alumno, se usa el reparto general (Nenes, FondoNene, FondoNena).
+        /// </summary>
+        public string Hojas { get; set; }
+
+        /// <summary>Interpreta <see cref="Hojas"/>: alumno (1..n) -> (es nene, fondo 1..5).</summary>
+        public Dictionary<int, (bool EsNene, int Fondo)> HojasElegidas()
+        {
+            var r = new Dictionary<int, (bool, int)>();
+            if (string.IsNullOrWhiteSpace(Hojas)) return r;
+            var partes = Hojas.Split(',');
+            for (int i = 0; i < partes.Length && i < 1000; i++)
+            {
+                var t = partes[i].Trim().ToLowerInvariant();
+                if (t.Length != 2 || (t[0] != 'e' && t[0] != 'a') || t[1] < '1' || t[1] > '5') continue;
+                r[i + 1] = (t[0] == 'e', t[1] - '0');
+            }
+            return r;
+        }
     }
 
     /// <summary>Genera el PDF del pedido: resumen + una hoja por alumno con fondo de nene o nena.</summary>
@@ -91,18 +113,33 @@ namespace Librerias.Utilidades
             if (op.Alumno.HasValue) q = q.Where(a => a.NumeroAlumno == op.Alumno.Value);
             var grupos = (await q.ToListAsync()).GroupBy(a => a.NumeroAlumno).OrderBy(g => g.Key).ToList();
 
-            // Fondos: se reparten por orden dentro de cada grupo para que salgan variados.
+            // Fondos: se reparten por orden dentro de cada grupo para que salgan variados,
+            // salvo las hojas que la docente eligio una por una.
+            var elegidas = op.HojasElegidas();
             var hojas = new List<Hoja>();
             foreach (var g in grupos)
             {
-                bool nene = EsNene(g.Key, nenes);
-                int posicion = Enumerable.Range(1, g.Key - 1).Count(n => EsNene(n, nenes) == nene);
-                int fijo = nene ? op.FondoNene : op.FondoNena;
-                int indice = fijo is >= 1 and <= 5 ? fijo : posicion % 5 + 1;
+                bool nene;
+                int indice;
+                if (elegidas.TryGetValue(g.Key, out var e))
+                {
+                    (nene, indice) = e;
+                }
+                else
+                {
+                    nene = EsNene(g.Key, nenes);
+                    int posicion = Enumerable.Range(1, g.Key - 1).Count(n => EsNene(n, nenes) == nene);
+                    int fijo = nene ? op.FondoNene : op.FondoNena;
+                    indice = fijo is >= 1 and <= 5 ? fijo : posicion % 5 + 1;
+                }
                 var lineas = g.Select(a => new Linea(a.CodigoArticulo, Nombre(a.CodigoArticulo), a.Cantidad, a.Precio))
                               .OrderBy(l => l.Descripcion).ToList();
                 hojas.Add(new Hoja(g.Key, nene, (nene ? "nene-" : "nena-") + indice, lineas));
             }
+
+            // Si se eligio hoja por hoja, el resumen cuenta los nenes reales.
+            if (elegidas.Count > 0 && !op.Alumno.HasValue && hojas.Count == p.CantidadAlumnos)
+                nenes = hojas.Count(h => h.EsNene);
 
             var doc = Document.Create(container =>
             {

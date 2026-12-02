@@ -19,7 +19,8 @@ namespace Librerias.Pages.Listas
             _context = context;
         }
 
-        public record ArticuloVM(string c, string n, string cat, string img, decimal p);
+        /// <summary>Articulo del catalogo con nombres cortos para que el JSON de la pagina pese poco.</summary>
+        public record ArticuloVM(int i, string c, string n, string cat, string img, decimal p);
         public record DocenteVM(int id, string nombre);
         public record PedidoVM(int id, string nombreLista, int cantidadAlumnos, int? cantidadNenes, int idUsuario, string nombreEscuela,
                                string nombreSalita, string observaciones, Dictionary<string, int> items);
@@ -60,7 +61,7 @@ namespace Librerias.Pages.Listas
                                join pr in _context.Precios on a.Codigo equals pr.Codigo into ps
                                from pr in ps.DefaultIfEmpty()
                                orderby a.Descripcion
-                               select new ArticuloVM(a.Codigo, a.Descripcion, a.Categoria, a.Imagen, pr == null ? 0 : pr.Precio))
+                               select new ArticuloVM(a.ID, a.Codigo, a.Descripcion, a.Categoria, a.Imagen, pr == null ? 0 : pr.Precio))
                               .ToListAsync();
 
             if (EsAdmin)

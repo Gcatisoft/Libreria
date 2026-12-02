@@ -1,0 +1,184 @@
+@page "/producto/{id:int}"
+@model Librerias.Pages.ProductoModel
+@{
+    var a = Model.Articulo;
+    ViewData["Title"] = a.n;
+    ViewData["BodyClass"] = "has-cart-bar";
+    var ar = new System.Globalization.CultureInfo("es-AR");
+    var categoria = string.IsNullOrEmpty(a.cat) ? "Otros" : a.cat.Substring(0, 1) + a.cat.Substring(1).ToLowerInvariant();
+    var urlCatalogo = Url.Page("/Listas/Create", Model.PedidoId > 0 ? new { id = Model.PedidoId } : null);
+    var urlCategoria = Url.Page("/Listas/Create", Model.PedidoId > 0 ? (object)new { id = Model.PedidoId, cat = a.cat ?? "" } : new { cat = a.cat ?? "" });
+    var sinImagen = Url.Content("~/image/producto-sin-imagen.jpg");
+}
+
+@section Styles {
+    <script>try { if (localStorage.getItem("pref:textoGrande") === "true") document.documentElement.classList.add("txt-lg"); } catch (e) { }</script>
+    <link rel="stylesheet" href="~/css/pedido.css" asp-append-version="true" />
+}
+
+<div class="breadcrumb-mini">
+    <a href="@urlCatalogo">@(Model.PedidoId > 0 ? "Editar pedido" : "Nuevo pedido")</a> /
+    <a href="@urlCategoria">@categoria</a>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3" style="gap:.5rem">
+    <a href="@urlCatalogo" class="btn btn-light-x" id="volver"><i class="fa-solid fa-arrow-left mr-1"></i> Volver a los artículos</a>
+    <button type="button" class="btn-letra" data-letra aria-pressed="false" title="Letra más grande" aria-label="Letra más grande">A<small>A</small></button>
+</div>
+
+<div class="card-x mb-3">
+    <div class="card-x-body">
+        <div class="ficha">
+            <div>
+                @if (string.IsNullOrEmpty(a.img))
+                {
+                    <div class="ficha-img sin-foto"><img src="@sinImagen" alt="Sin foto" /></div>
+                }
+                else
+                {
+                    <button type="button" class="ficha-img" data-zoom="@a.img" data-titulo="@a.n" aria-label="Ampliar la foto">
+                        <img src="@a.img" alt="@a.n" data-fallback />
+                        <span class="zoom-tag"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i> Tocá para ampliar</span>
+                    </button>
+                }
+            </div>
+            <div>
+                <a href="@urlCategoria" class="badge-x badge-brand">@categoria</a>
+                <h1>@a.n</h1>
+                @if (a.p > 0)
+                {
+                    <div class="ficha-precio">@a.p.ToString("C2", ar)</div>
+                    <div class="small text-muted">Precio por unidad</div>
+                }
+                else
+                {
+                    <div class="alert-x warn mt-2"><i class="fa-solid fa-circle-info"></i><div>Este artículo todavía no tiene precio, así que no se puede agregar al pedido. Consultá en la librería.</div></div>
+                }
+
+                <div class="ficha-datos">
+                    <div><small>Código</small><b>@a.c</b></div>
+                    <div><small>Categoría</small><b>@categoria</b></div>
+                </div>
+
+                @if (a.p > 0)
+                {
+                    <div class="ficha-cant" id="fichaCant">
+                        <label class="d-block mb-2" for="cant">¿Cuántos para toda la salita?</label>
+                        <div class="d-flex align-items-center flex-wrap" style="gap:.75rem">
+                            <div class="qty qty-lg">
+                                <button type="button" id="menos" aria-label="Quitar uno"><i class="fa-solid fa-minus"></i></button>
+                                <input type="number" min="0" inputmode="numeric" id="cant" value="0" aria-label="Cantidad">
+                                <button type="button" id="mas" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
+                            </div>
+                            <div>
+                                <div class="small text-muted">Subtotal</div>
+                                <b class="h5 m-0" id="subtotal">$ 0,00</b>
+                            </div>
+                        </div>
+                        <div class="atajos" id="atajos"></div>
+                        <div class="ficha-estado" id="estado" aria-live="polite"></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Relacionados.Count > 0)
+{
+    <div class="card-x mb-3">
+        <div class="card-x-head">
+            <h2>Más de @categoria</h2>
+            <a href="@urlCategoria" class="btn btn-sm btn-light-x">Ver todos <i class="fa-solid fa-arrow-right ml-1"></i></a>
+        </div>
+        <div class="card-x-body">
+            <div class="catalog-grid" id="relacionados"></div>
+        </div>
+    </div>
+}
+
+<!-- Barra inferior: vuelve al catálogo con el pedido -->
+<div class="mobile-cart-bar">
+    <span class="btn-icon position-relative" aria-hidden="true">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="badge-x position-absolute" style="top:-8px;right:-10px;background:var(--brand);color:#fff" id="barCount">0</span>
+    </span>
+    <div class="sum"><b id="barTexto">Tu pedido</b><span id="barSub">Sin artículos</span></div>
+    <a href="@urlCatalogo" class="btn btn-brand" data-volver-catalogo>Seguir eligiendo <i class="fa-solid fa-arrow-right ml-1"></i></a>
+</div>
+
+@section Scripts {
+    <script src="~/js/pedido.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            "use strict";
+            const A = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Articulo));
+            const RELACIONADOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Relacionados));
+            const PEDIDO_ID = @Model.PedidoId;
+            const carrito = new Pedido.Carrito(@User.IdUsuario(), PEDIDO_ID);
+            const porCodigo = new Map([A, ...RELACIONADOS].map(x => [x.c, x]));
+            const $ = id => document.getElementById(id);
+
+            // Volver: si venimos del catálogo se usa "atrás" para conservar la página y el filtro.
+            const desdeCatalogo = document.referrer && document.referrer.indexOf("/Listas/Create") >= 0 && history.length > 1;
+            document.querySelectorAll("#volver, [data-volver-catalogo]").forEach(b => b.addEventListener("click", ev => {
+                if (desdeCatalogo) { ev.preventDefault(); history.back(); }
+            }));
+
+            function alumnos() { const n = parseInt((carrito.datos || {}).cantidadAlumnos, 10); return n > 0 ? n : 0; }
+
+            function render() {
+                if ($("cant")) {
+                    const n = carrito.get(A.c);
+                    if (document.activeElement !== $("cant")) $("cant").value = n;
+                    $("menos").innerHTML = `<i class="fa-solid ${n <= 1 ? "fa-trash" : "fa-minus"}"></i>`;
+                    $("menos").disabled = n === 0;
+                    $("subtotal").textContent = App.money(n * A.p);
+                    $("fichaCant").classList.toggle("in-cart", n > 0);
+                    $("estado").innerHTML = n > 0
+                        ? `<span class="text-success fw-600"><i class="fa-solid fa-circle-check mr-1"></i>Guardado en tu pedido: ${n} ${n === 1 ? "unidad" : "unidades"}.</span>`
+                        : `<span class="text-muted">Todavía no está en tu pedido.</span>`;
+                    const al = alumnos();
+                    const atajos = [[1, "+1"], [5, "+5"], [10, "+10"]].map(([d, t]) => `<button type="button" class="btn btn-light-x" data-sumar="${d}">${t}</button>`);
+                    if (al) {
+                        atajos.push(`<button type="button" class="btn btn-light-x" data-fijar="${al}"><i class="fa-solid fa-children mr-1"></i>1 por alumno (${al})</button>`);
+                        atajos.push(`<button type="button" class="btn btn-light-x" data-fijar="${al * 2}">2 por alumno (${al * 2})</button>`);
+                    }
+                    $("atajos").innerHTML = atajos.join("");
+                }
+                if ($("relacionados")) {
+                    $("relacionados").innerHTML = RELACIONADOS.map(r => Pedido.tarjeta(r, carrito.get(r.c), { pedidoId: PEDIDO_ID })).join("");
+                }
+                const u = carrito.unidades();
+                $("barCount").textContent = carrito.size;
+                $("barTexto").textContent = carrito.size ? `${carrito.size} ${carrito.size === 1 ? "artículo" : "artículos"}` : "Pedido vacío";
+                $("barSub").textContent = carrito.size ? `${App.num(u)} unidades · guardado` : "Agregá este artículo";
+            }
+
+            function fijar(codigo, n, avisar) {
+                const antes = carrito.get(codigo);
+                n = carrito.set(codigo, n);
+                render();
+                if (avisar && n > antes) { App.toast("Agregado al pedido"); if (navigator.vibrate) navigator.vibrate(15); }
+            }
+
+            document.addEventListener("click", ev => {
+                const t = ev.target.closest("#mas,#menos,[data-sumar],[data-fijar],[data-add],[data-mas],[data-menos]");
+                if (!t) return;
+                if (t.id === "mas") fijar(A.c, carrito.get(A.c) + 1, carrito.get(A.c) === 0);
+                else if (t.id === "menos") fijar(A.c, carrito.get(A.c) - 1);
+                else if (t.dataset.sumar) fijar(A.c, carrito.get(A.c) + +t.dataset.sumar, true);
+                else if (t.dataset.fijar) fijar(A.c, +t.dataset.fijar, true);
+                else if (t.dataset.add) fijar(t.dataset.add, 1, true);
+                else if (t.dataset.mas) fijar(t.dataset.mas, carrito.get(t.dataset.mas) + 1);
+                else if (t.dataset.menos) fijar(t.dataset.menos, carrito.get(t.dataset.menos) - 1);
+            });
+            document.addEventListener("change", ev => {
+                if (ev.target.id === "cant") fijar(A.c, ev.target.value, true);
+                else if (ev.target.dataset && ev.target.dataset.cant && porCodigo.has(ev.target.dataset.cant)) fijar(ev.target.dataset.cant, ev.target.value);
+            });
+            carrito.alCambiar(render);
+            render();
+        })();
+    </script>
+}

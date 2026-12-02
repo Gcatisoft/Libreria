@@ -5,6 +5,11 @@
     ViewData["BodyClass"] = "has-cart-bar";
 }
 
+@section Styles {
+    <script>try { if (localStorage.getItem("pref:textoGrande") === "true") document.documentElement.classList.add("txt-lg"); } catch (e) { }</script>
+    <link rel="stylesheet" href="~/css/pedido.css" asp-append-version="true" />
+}
+
 <div class="breadcrumb-mini"><a asp-page="Index">Pedidos</a> / @(Model.EsEdicion ? "Editar" : "Nuevo")</div>
 <div class="page-head">
     <div>
@@ -21,27 +26,61 @@
 <!-- PASO 1: catálogo -->
 <div class="row" id="paso1">
     <div class="col-lg-8 mb-3">
-        <div class="card-x">
-            <div class="card-x-body pb-2">
-                <div class="input-icon mb-3">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="search" class="form-control" id="buscar" placeholder="Buscar artículo por nombre o código..." autocomplete="off" />
-                </div>
-                <div class="chips" id="categorias"></div>
+        <div class="tip-card d-none" id="ayudaInicial">
+            <div class="tip-ico"><i class="fa-regular fa-lightbulb"></i></div>
+            <div class="flex-fill">
+                <b>¿Cómo armo el pedido?</b>
+                <ol class="tip-steps">
+                    <li><span class="n">1</span> Buscá un artículo o tocá una categoría.</li>
+                    <li><span class="n">2</span> Tocá <b>Agregar</b> y elegí la cantidad total para la salita.</li>
+                    <li><span class="n">3</span> Cuando termines, tocá <b>Continuar</b> abajo.</li>
+                </ol>
+                <div class="small text-muted mb-2"><i class="fa-solid fa-floppy-disk mr-1"></i>Tu pedido se guarda solo en este dispositivo: podés cerrar y seguir después.</div>
+                <button type="button" class="btn btn-sm btn-brand" id="cerrarAyuda">Entendido</button>
             </div>
-            <div class="card-x-body pt-2">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="small text-muted" id="contador"></span>
+        </div>
+
+        <div class="card-x" id="catalogo">
+            <div class="catalog-tools">
+                <div class="search-row">
+                    <div class="input-icon">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="search" class="form-control" id="buscar" placeholder="Buscar: lápiz, cuaderno, témpera..." autocomplete="off" enterkeyhint="search" aria-label="Buscar artículos" />
+                        <button type="button" class="search-clear d-none" id="limpiarBuscar" aria-label="Borrar búsqueda"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <button type="button" class="btn btn-light-x btn-tool" data-toggle="modal" data-target="#modalFiltros" aria-label="Filtros y orden">
+                        <i class="fa-solid fa-sliders"></i><span class="d-none d-sm-inline">Filtros</span>
+                        <span class="badge-num d-none" id="filtrosCount"></span>
+                    </button>
                 </div>
+                <div class="chips-wrap"><div class="chips chips-cat" id="categorias" role="group" aria-label="Categorías"></div></div>
+            </div>
+            <div class="card-x-body pt-3">
+                <div class="results-bar">
+                    <span class="small text-muted" id="contador" aria-live="polite"></span>
+                    <div class="tools">
+                        <select class="custom-select d-none d-md-block" id="ordenRapido" aria-label="Ordenar">
+                            <option value="nombre">Nombre (A → Z)</option>
+                            <option value="nombreDesc">Nombre (Z → A)</option>
+                            <option value="precio">Precio: menor primero</option>
+                            <option value="precioDesc">Precio: mayor primero</option>
+                        </select>
+                        <div class="view-toggle" role="group" aria-label="Cómo ver los artículos">
+                            <button type="button" data-vista="grilla" aria-label="Ver con fotos grandes" title="Fotos grandes"><i class="fa-solid fa-table-cells-large"></i></button>
+                            <button type="button" data-vista="lista" aria-label="Ver en lista" title="Lista"><i class="fa-solid fa-list"></i></button>
+                        </div>
+                        <button type="button" class="btn-letra" data-letra aria-pressed="false" title="Letra más grande" aria-label="Letra más grande">A<small>A</small></button>
+                    </div>
+                </div>
+                <div class="filtros-activos" id="filtrosActivos"></div>
                 <div class="catalog-grid" id="grilla"></div>
                 <div class="empty d-none" id="sinResultados">
                     <div class="ico"><i class="fa-solid fa-magnifying-glass"></i></div>
                     <h3>No encontramos artículos</h3>
-                    <p class="mb-0">Probá con otra palabra o elegí "Todas" las categorías.</p>
+                    <p class="mb-3" id="sinResultadosTexto">Probá con otra palabra.</p>
+                    <button type="button" class="btn btn-brand" id="limpiarTodo"><i class="fa-solid fa-rotate-left mr-1"></i> Ver todos los artículos</button>
                 </div>
-                <div class="text-center mt-3">
-                    <button type="button" class="btn btn-light-x d-none" id="verMas">Mostrar más artículos</button>
-                </div>
+                <div id="paginador"></div>
             </div>
         </div>
     </div>
@@ -53,7 +92,8 @@
             </div>
             <div class="cart-items" data-cart-items></div>
             <div class="card-x-foot">
-                <div class="cart-total mb-3"><span class="text-muted">Total</span><span class="amount" data-cart-total>$ 0,00</span></div>
+                <div class="cart-total mb-1"><span class="text-muted">Total</span><span class="amount" data-cart-total>$ 0,00</span></div>
+                <div class="small text-muted mb-3"><i class="fa-solid fa-floppy-disk mr-1"></i>Guardado en este dispositivo</div>
                 <button type="button" class="btn btn-brand btn-block btn-lg" data-continuar>Continuar <i class="fa-solid fa-arrow-right ml-2"></i></button>
             </div>
         </div>
@@ -128,6 +168,7 @@
                 <div class="summary-line"><span class="text-muted">Promedio por alumno</span><b id="porAlumno">—</b></div>
                 <div class="summary-line total"><span>Total</span><span data-cart-total>$ 0,00</span></div>
                 <button type="button" class="btn btn-brand btn-block btn-lg mt-3" id="btnConfirmar"><i class="fa-solid fa-check mr-2"></i>@(Model.EsEdicion ? "Guardar cambios" : "Confirmar pedido")</button>
+                <div class="form-hint text-center"><i class="fa-solid fa-palette mr-1"></i>Después elegís los dibujos de cada hoja para imprimir.</div>
                 <button type="button" class="btn btn-light-x btn-block mt-2 d-lg-none" data-volver><i class="fa-solid fa-arrow-left mr-1"></i> Volver a artículos</button>
             </div>
         </div>
@@ -136,19 +177,19 @@
 
 <!-- Barra inferior del celular -->
 <div class="mobile-cart-bar" id="barraMovil">
-    <button type="button" class="btn-icon position-relative" data-toggle="modal" data-target="#modalCarrito" aria-label="Ver pedido">
+    <button type="button" class="btn-icon position-relative" data-toggle="modal" data-target="#modalCarrito" aria-label="Ver mi pedido">
         <i class="fa-solid fa-basket-shopping"></i>
         <span class="badge-x badge-brand position-absolute" style="top:-8px;right:-10px;background:var(--brand);color:#fff" data-cart-count>0</span>
     </button>
-    <div class="sum"><b data-cart-total>$ 0,00</b><span data-cart-resumen>Sin artículos</span></div>
+    <button type="button" class="sum text-left border-0 bg-transparent p-0" data-toggle="modal" data-target="#modalCarrito"><b data-cart-total>$ 0,00</b><span data-cart-resumen>Sin artículos</span></button>
     <button type="button" class="btn btn-brand" data-continuar>Continuar <i class="fa-solid fa-arrow-right ml-1"></i></button>
 </div>
 
-<div class="modal fade" id="modalCarrito" tabindex="-1" role="dialog" aria-hidden="true">
+<div class="modal fade" id="modalCarrito" tabindex="-1" role="dialog" aria-hidden="true" aria-labelledby="carritoTitulo">
     <div class="modal-dialog modal-dialog-scrollable modal-sheet" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-basket-shopping text-brand mr-2"></i>Tu pedido</h5>
+                <h5 class="modal-title" id="carritoTitulo"><i class="fa-solid fa-basket-shopping text-brand mr-2"></i>Tu pedido</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body p-0"><div data-cart-items></div></div>
@@ -163,16 +204,37 @@
     </div>
 </div>
 
+<!-- Filtros y orden -->
+<div class="modal fade" id="modalFiltros" tabindex="-1" role="dialog" aria-hidden="true" aria-labelledby="filtrosTitulo">
+    <div class="modal-dialog modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="filtrosTitulo"><i class="fa-solid fa-sliders text-brand mr-2"></i>Filtros y orden</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="filtrosCuerpo"></div>
+            <div class="modal-footer flex-nowrap">
+                <button type="button" class="btn btn-light-x" id="filtrosLimpiar">Limpiar</button>
+                <button type="button" class="btn btn-brand flex-fill btn-lg" data-dismiss="modal" id="filtrosVer">Ver artículos</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<partial name="_PdfModal" />
+
 @section Scripts {
+    <script src="~/js/pedido.js" asp-append-version="true"></script>
+    <script src="~/js/pdf-fondos.js" asp-append-version="true"></script>
     <script>
         (function () {
             "use strict";
             const ARTICULOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Articulos));
             const PEDIDO = @Html.Raw(Model.Pedido == null ? "null" : System.Text.Json.JsonSerializer.Serialize(Model.Pedido));
             const ES_EDICION = @(Model.EsEdicion ? "true" : "false");
+            const ES_COPIA = !ES_EDICION && PEDIDO !== null;
             const USUARIO = @User.IdUsuario();
-            const CLAVE_BORRADOR = "borradorPedido:" + (ES_EDICION ? PEDIDO.id : "nuevo") + ":" + USUARIO;
-            const POR_TANDA = 48;
+            const PEDIDO_ID = ES_EDICION ? PEDIDO.id : 0;
             const IMG_CAT = {
                 "ADHESIVOS": "image/adhesivos.png",
                 "CUADERNOS Y BLOCKS": "image/cuadernos.png",
@@ -183,37 +245,57 @@
                 "PINTURAS": "image/pinturas.png",
                 "VARIOS": "image/varios.png"
             };
-            const SIN_IMG = App.url("image/producto-sin-imagen.jpg");
+            const ORDENES = { nombre: "Nombre (A → Z)", nombreDesc: "Nombre (Z → A)", precio: "Precio: menor primero", precioDesc: "Precio: mayor primero" };
             const e = App.escape;
+            const SIN_IMG = Pedido.SIN_IMG;
             const porCodigo = new Map(ARTICULOS.map(a => [a.c, a]));
-            ARTICULOS.forEach(a => a.q = App.normalize(a.n + " " + a.c));
+            ARTICULOS.forEach(a => { a.cat = a.cat || "OTROS"; a.q = App.normalize(a.n + " " + a.c); });
+            const nombreCat = c => c.charAt(0) + c.slice(1).toLowerCase();
 
             // ---------- Estado ----------
-            let carrito = new Map();      // codigo -> cantidad
-            let categoria = "";
-            let mostrados = POR_TANDA;
+            const carrito = new Pedido.Carrito(USUARIO, PEDIDO_ID);
+            const CLAVE_VISTA = "catalogo:" + PEDIDO_ID;   // filtros y página, solo en esta pestaña
+            const f = Object.assign({ cat: "", orden: "nombre", foto: false, enPedido: false, ocultarSinPrecio: false, min: "", max: "", pagina: 1 },
+                JSON.parse(sessionStorage.getItem(CLAVE_VISTA) || "{}"));
+            f.vista = Pedido.Prefs.get("vista", "grilla");
+            f.porPagina = Pedido.Prefs.get("porPagina", 24);
+            const urlCat = new URLSearchParams(location.search).get("cat");
+            if (urlCat !== null) { f.cat = urlCat; f.pagina = 1; }
             let paso = 1;
 
+            function guardarVista() {
+                const { vista, porPagina, ...resto } = f;
+                sessionStorage.setItem(CLAVE_VISTA, JSON.stringify(Object.assign(resto, { q: document.getElementById("buscar").value, y: window.scrollY })));
+            }
+
+            // ---------- Carga inicial ----------
             function cargarInicial() {
-                const borrador = JSON.parse(localStorage.getItem(CLAVE_BORRADOR) || "null");
-                const base = PEDIDO ? { items: PEDIDO.items, datos: PEDIDO } : null;
-                const desde = borrador && Object.keys(borrador.items || {}).length ? borrador : base;
-                if (!desde) return;
+                const habiaBorrador = carrito.size > 0;
+                if (ES_COPIA) {
+                    // Duplicar un pedido reemplaza el carrito, pero lo anterior queda de respaldo.
+                    if (habiaBorrador) carrito.respaldar();
+                    carrito.items = new Map(Object.entries(PEDIDO.items));
+                    carrito.datos = PEDIDO;
+                    history.replaceState(null, "", App.url("Listas/Create"));
+                } else if (!habiaBorrador && PEDIDO) {
+                    carrito.items = new Map(Object.entries(PEDIDO.items));
+                    carrito.datos = PEDIDO;
+                }
                 const omitidos = [];
-                Object.entries(desde.items || {}).forEach(([c, n]) => {
+                [...carrito.items.keys()].forEach(c => {
                     const a = porCodigo.get(c);
-                    if (a && a.p > 0 && n > 0) carrito.set(c, n); else omitidos.push(a ? a.n : c);
+                    if (!a || !(a.p > 0)) { omitidos.push(a ? a.n : c); carrito.items.delete(c); }
                 });
-                const d = desde.datos || {};
+                const d = carrito.datos || {};
                 set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos); set("cantidadNenes", d.cantidadNenes);
                 set("escuela", d.nombreEscuela); set("salita", d.nombreSalita); set("observaciones", d.observaciones);
                 if (document.getElementById("docente")) set("docente", d.idUsuario || USUARIO);
-                if (borrador && desde === borrador) {
-                    setTimeout(() => Swal.fire({
-                        toast: true, position: "top-end", icon: "info",
-                        title: "Recuperamos el pedido que estabas armando",
-                        showConfirmButton: true, confirmButtonText: "Empezar de cero", showCloseButton: true, timer: 7000
-                    }).then(r => { if (r.isConfirmed) { localStorage.removeItem(CLAVE_BORRADOR); location.reload(); } }), 300);
+                guardarBorrador();   // así la ficha del producto encuentra el mismo carrito
+
+                if (habiaBorrador && !ES_COPIA && carrito.size) {
+                    setTimeout(() => App.toast(`Seguís con tu pedido guardado: ${carrito.size} ${carrito.size === 1 ? "artículo" : "artículos"}`, "info"), 300);
+                } else if (ES_COPIA && habiaBorrador) {
+                    setTimeout(() => App.toast("El pedido que tenías a medias quedó guardado como respaldo", "info"), 300);
                 }
                 if (omitidos.length) {
                     setTimeout(() => Swal.fire({ icon: "warning", title: "Algunos artículos ya no están disponibles",
@@ -224,114 +306,201 @@
             function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
 
             function guardarBorrador() {
-                const items = Object.fromEntries(carrito);
-                localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
-                    items,
-                    datos: {
-                        nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), cantidadNenes: val("cantidadNenes"), nombreEscuela: val("escuela"),
-                        nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null
-                    }
-                }));
+                carrito.datos = {
+                    nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), cantidadNenes: val("cantidadNenes"), nombreEscuela: val("escuela"),
+                    nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null
+                };
+                carrito.guardar();
             }
 
-            function total() { let t = 0; carrito.forEach((n, c) => t += n * porCodigo.get(c).p); return t; }
-            function unidades() { let u = 0; carrito.forEach(n => u += n); return u; }
+            function total() { let t = 0; carrito.items.forEach((n, c) => { const a = porCodigo.get(c); if (a) t += n * a.p; }); return t; }
 
-            function setCantidad(codigo, n) {
-                n = Math.max(0, Math.min(9999, parseInt(n, 10) || 0));
-                if (n === 0) carrito.delete(codigo); else carrito.set(codigo, n);
-                guardarBorrador();
+            function setCantidad(codigo, n, avisar) {
+                const antes = carrito.get(codigo);
+                n = carrito.set(codigo, n);
                 actualizarTarjeta(codigo);
                 renderCarrito();
+                if (avisar && n > antes) { App.toast("Agregado al pedido"); if (navigator.vibrate) navigator.vibrate(15); }
             }
 
-            // ---------- Categorías ----------
+            // ---------- Filtros ----------
+            function filtrados() {
+                const q = App.normalize(val("buscar"));
+                const tokens = q ? q.split(/\s+/) : [];
+                const min = f.min === "" ? null : +f.min, max = f.max === "" ? null : +f.max;
+                const lista = ARTICULOS.filter(a =>
+                    (!f.cat || a.cat === f.cat) &&
+                    (!f.foto || !!a.img) &&
+                    (!f.enPedido || carrito.get(a.c) > 0) &&
+                    (!f.ocultarSinPrecio || a.p > 0) &&
+                    (min === null || a.p >= min) &&
+                    (max === null || a.p <= max) &&
+                    tokens.every(t => a.q.includes(t)));
+                const cmp = {
+                    nombre: (x, y) => x.n.localeCompare(y.n),
+                    nombreDesc: (x, y) => y.n.localeCompare(x.n),
+                    // Los "sin precio" van al final en los dos órdenes por precio.
+                    precio: (x, y) => (x.p > 0 ? x.p : Infinity) - (y.p > 0 ? y.p : Infinity) || x.n.localeCompare(y.n),
+                    precioDesc: (x, y) => (y.p || -1) - (x.p || -1) || x.n.localeCompare(y.n)
+                }[f.orden] || null;
+                return cmp ? lista.sort(cmp) : lista;
+            }
+            function cantFiltrosExtra() {
+                return (f.orden !== "nombre") + f.foto + f.enPedido + f.ocultarSinPrecio + (f.min !== "" || f.max !== "");
+            }
+
             function renderCategorias() {
                 const cuenta = {};
-                ARTICULOS.forEach(a => cuenta[a.cat || "OTROS"] = (cuenta[a.cat || "OTROS"] || 0) + 1);
+                ARTICULOS.forEach(a => cuenta[a.cat] = (cuenta[a.cat] || 0) + 1);
                 const cats = Object.keys(cuenta).sort((a, b) => a.localeCompare(b));
-                const chip = (valor, texto, n, img) => `<button type="button" class="chip ${img ? "" : "no-img"} ${categoria === valor ? "active" : ""}" data-cat="${e(valor)}">
+                const chip = (valor, texto, n, img) => `<button type="button" class="chip ${img ? "" : "no-img"} ${f.cat === valor ? "active" : ""}" data-cat="${e(valor)}" aria-pressed="${f.cat === valor}">
                     ${img ? `<img src="${App.url(img)}" alt="">` : ""}${e(texto)} <span class="count">${n}</span></button>`;
                 document.getElementById("categorias").innerHTML =
-                    chip("", "Todas", ARTICULOS.length, null) + cats.map(c => chip(c, c.charAt(0) + c.slice(1).toLowerCase(), cuenta[c], IMG_CAT[c])).join("");
+                    chip("", "Todas", ARTICULOS.length, null) + cats.map(c => chip(c, nombreCat(c), cuenta[c], IMG_CAT[c])).join("");
+                const activo = document.querySelector("#categorias .chip.active");
+                if (activo) activo.scrollIntoView({ block: "nearest", inline: "center" });
+                return { cuenta, cats };
+            }
+
+            function renderFiltrosModal() {
+                const { cuenta, cats } = (() => { const cu = {}; ARTICULOS.forEach(a => cu[a.cat] = (cu[a.cat] || 0) + 1); return { cuenta: cu, cats: Object.keys(cu).sort() }; })();
+                const radio = (grupo, valor, texto, sel, extra = "") => `<button type="button" class="opt ${sel ? "sel" : ""}" data-f="${grupo}" data-v="${e(valor)}" role="radio" aria-checked="${sel}">
+                    <span class="radio"></span>${extra}${e(texto)}</button>`;
+                const check = (clave, texto, ico) => `<button type="button" class="opt ${f[clave] ? "sel" : ""}" data-f="${clave}" role="checkbox" aria-checked="${f[clave]}">
+                    <span class="check"><i class="fa-solid fa-check"></i></span><i class="fa-solid ${ico} text-muted"></i>${e(texto)}</button>`;
+                document.getElementById("filtrosCuerpo").innerHTML = `
+                    <div class="opt-title">Ordenar por</div>
+                    <div class="opt-list" role="radiogroup">${Object.entries(ORDENES).map(([k, t]) => radio("orden", k, t, f.orden === k)).join("")}</div>
+                    <div class="opt-title">Categoría</div>
+                    <div class="opt-list" role="radiogroup">
+                        ${radio("cat", "", "Todas las categorías", f.cat === "", "")}
+                        ${cats.map(c => radio("cat", c, nombreCat(c), f.cat === c, IMG_CAT[c] ? `<img src="${App.url(IMG_CAT[c])}" alt="">` : "").replace("</button>", `<span class="count">${cuenta[c]}</span></button>`)).join("")}
+                    </div>
+                    <div class="opt-title">Mostrar solamente</div>
+                    <div class="opt-list">
+                        ${check("enPedido", "Lo que ya agregué al pedido", "fa-basket-shopping")}
+                        ${check("foto", "Artículos con foto", "fa-image")}
+                        ${check("ocultarSinPrecio", "Artículos con precio", "fa-tag")}
+                    </div>
+                    <div class="opt-title">Precio</div>
+                    <div class="form-row">
+                        <div class="col-6"><label class="small mb-1" for="fMin">Desde $</label><input type="number" min="0" inputmode="numeric" class="form-control" id="fMin" value="${e(f.min)}" placeholder="0"></div>
+                        <div class="col-6"><label class="small mb-1" for="fMax">Hasta $</label><input type="number" min="0" inputmode="numeric" class="form-control" id="fMax" value="${e(f.max)}" placeholder="Sin límite"></div>
+                    </div>
+                    <div class="opt-title">Artículos por página</div>
+                    <div class="opt-list two" role="radiogroup">${[12, 24, 48, 96].map(n => radio("porPagina", n, n + " por página", f.porPagina === n)).join("")}</div>`;
+                actualizarBotonVer();
+            }
+            function actualizarBotonVer() {
+                const n = filtrados().length;
+                document.getElementById("filtrosVer").textContent = n === 0 ? "No hay artículos" : `Ver ${App.num(n)} ${n === 1 ? "artículo" : "artículos"}`;
+            }
+
+            function renderActivos() {
+                const pills = [];
+                const pill = (texto, quitar) => pills.push(`<span class="f-pill">${e(texto)}<button type="button" data-quitar="${quitar}" aria-label="Quitar filtro ${e(texto)}"><i class="fa-solid fa-xmark"></i></button></span>`);
+                if (val("buscar")) pill(`"${val("buscar")}"`, "q");
+                if (f.cat) pill(nombreCat(f.cat), "cat");
+                if (f.enPedido) pill("Lo que ya agregué", "enPedido");
+                if (f.foto) pill("Con foto", "foto");
+                if (f.ocultarSinPrecio) pill("Con precio", "ocultarSinPrecio");
+                if (f.min !== "" || f.max !== "") pill(`Precio ${f.min !== "" ? "desde " + App.money(f.min) : ""} ${f.max !== "" ? "hasta " + App.money(f.max) : ""}`.replace(/\s+/g, " "), "precio");
+                if (f.orden !== "nombre") pill(ORDENES[f.orden], "orden");
+                if (pills.length > 1) pills.push(`<span class="f-pill clear" role="button" tabindex="0" data-quitar="todo"><i class="fa-solid fa-rotate-left mr-1"></i>Limpiar todo</span>`);
+                document.getElementById("filtrosActivos").innerHTML = pills.join("");
+                const n = cantFiltrosExtra();
+                const badge = document.getElementById("filtrosCount");
+                badge.textContent = n; badge.classList.toggle("d-none", n === 0);
+                document.getElementById("ordenRapido").value = f.orden;
+                document.querySelectorAll("[data-vista]").forEach(b => { b.classList.toggle("active", b.dataset.vista === f.vista); b.setAttribute("aria-pressed", String(b.dataset.vista === f.vista)); });
+                document.querySelectorAll("[data-letra]").forEach(b => b.setAttribute("aria-pressed", String(!!Pedido.Prefs.get("textoGrande", false))));
+                document.getElementById("limpiarBuscar").classList.toggle("d-none", !val("buscar"));
+            }
+            function quitarFiltro(k) {
+                if (k === "q" || k === "todo") document.getElementById("buscar").value = "";
+                if (k === "cat" || k === "todo") f.cat = "";
+                if (k === "precio" || k === "todo") { f.min = ""; f.max = ""; }
+                if (k === "orden" || k === "todo") f.orden = "nombre";
+                if (["enPedido", "foto", "ocultarSinPrecio"].includes(k)) f[k] = false;
+                if (k === "todo") { f.enPedido = false; f.foto = false; f.ocultarSinPrecio = false; }
+                f.pagina = 1;
+                refrescar();
             }
 
             // ---------- Catálogo ----------
-            function filtrados() {
-                const q = App.normalize(document.getElementById("buscar").value.trim());
-                const tokens = q ? q.split(/\s+/) : [];
-                return ARTICULOS.filter(a => (!categoria || (a.cat || "OTROS") === categoria) && tokens.every(t => a.q.includes(t)));
-            }
-
-            function tarjeta(a) {
-                const n = carrito.get(a.c) || 0;
-                const sinPrecio = !(a.p > 0);
-                const accion = sinPrecio
-                    ? `<button type="button" class="btn btn-sm btn-light-x btn-block" disabled>Sin precio</button>`
-                    : n === 0
-                        ? `<button type="button" class="btn btn-sm btn-brand btn-block" data-add="${e(a.c)}"><i class="fa-solid fa-plus mr-1"></i> Agregar</button>`
-                        : `<div class="qty w-100 justify-content-between">
-                                <button type="button" data-menos="${e(a.c)}" aria-label="Quitar uno"><i class="fa-solid ${n === 1 ? "fa-trash" : "fa-minus"}"></i></button>
-                                <input type="number" min="0" value="${n}" data-cant="${e(a.c)}" aria-label="Cantidad">
-                                <button type="button" data-mas="${e(a.c)}" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
-                           </div>`;
-                return `<div class="product ${n ? "in-cart" : ""}" data-card="${e(a.c)}">
-                    ${n ? `<span class="in-cart-badge">${n} en el pedido</span>` : ""}
-                    <div class="img-wrap"><img loading="lazy" src="${a.img ? e(a.img) : SIN_IMG}" data-fallback alt=""></div>
-                    <div class="body">
-                        <div class="name text-truncate-2" title="${e(a.n)}">${e(a.n)}</div>
-                        <div class="code">Cód. ${e(a.c)}</div>
-                        <div class="price mt-auto">${sinPrecio ? '<span class="text-muted small">Consultar</span>' : App.money(a.p)}</div>
-                        ${accion}
-                    </div>
-                </div>`;
-            }
-
             function renderGrilla() {
                 const lista = filtrados();
-                document.getElementById("grilla").innerHTML = lista.slice(0, mostrados).map(tarjeta).join("");
+                const paginas = Math.max(1, Math.ceil(lista.length / f.porPagina));
+                f.pagina = Math.min(Math.max(1, f.pagina), paginas);
+                const desde = (f.pagina - 1) * f.porPagina;
+                const visibles = lista.slice(desde, desde + f.porPagina);
+                const grilla = document.getElementById("grilla");
+                grilla.classList.toggle("lista", f.vista === "lista");
+                grilla.innerHTML = visibles.map(a => Pedido.tarjeta(a, carrito.get(a.c), { pedidoId: PEDIDO_ID, vista: f.vista })).join("");
                 document.getElementById("sinResultados").classList.toggle("d-none", lista.length > 0);
-                document.getElementById("verMas").classList.toggle("d-none", lista.length <= mostrados);
+                document.getElementById("sinResultadosTexto").textContent = f.cat && val("buscar")
+                    ? `No hay "${val("buscar")}" en ${nombreCat(f.cat)}. Probá buscando en todas las categorías.`
+                    : "Probá con otra palabra o quitá algún filtro.";
+                document.getElementById("paginador").innerHTML = Pedido.paginador(f.pagina, paginas, desde + 1, desde + visibles.length, lista.length);
                 document.getElementById("contador").textContent = lista.length === 1 ? "1 artículo" : App.num(lista.length) + " artículos";
+                guardarVista();
+            }
+            function refrescar() { renderCategorias(); renderActivos(); renderGrilla(); }
+            function irAPagina(p) {
+                f.pagina = p;
+                renderGrilla();
+                const top = document.getElementById("catalogo").getBoundingClientRect().top + window.scrollY - 70;
+                window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
             }
 
             function actualizarTarjeta(codigo) {
-                const vieja = document.querySelector(`[data-card="${CSS.escape(codigo)}"]`);
+                const vieja = document.querySelector(`#grilla [data-card="${CSS.escape(codigo)}"]`);
                 if (!vieja) return;
                 const tmp = document.createElement("div");
-                tmp.innerHTML = tarjeta(porCodigo.get(codigo));
-                const nueva = tmp.firstElementChild;
-                vieja.replaceWith(nueva);
+                tmp.innerHTML = Pedido.tarjeta(porCodigo.get(codigo), carrito.get(codigo), { pedidoId: PEDIDO_ID, vista: f.vista });
+                vieja.replaceWith(tmp.firstElementChild);
             }
 
             // ---------- Carrito ----------
             function renderCarrito() {
-                const items = [...carrito.entries()].map(([c, n]) => ({ a: porCodigo.get(c), n })).sort((x, y) => x.a.n.localeCompare(y.a.n));
+                const items = [...carrito.items.entries()].map(([c, n]) => ({ a: porCodigo.get(c), n })).filter(x => x.a).sort((x, y) => x.a.n.localeCompare(y.a.n));
+                const respaldo = carrito.respaldo();
                 const html = items.length === 0
-                    ? `<div class="empty py-4"><div class="ico"><i class="fa-solid fa-basket-shopping"></i></div><h3>Tu pedido está vacío</h3><p class="mb-0 small">Agregá artículos desde el catálogo.</p></div>`
+                    ? `<div class="empty py-4"><div class="ico"><i class="fa-solid fa-basket-shopping"></i></div><h3>Tu pedido está vacío</h3><p class="mb-2 small">Agregá artículos desde el catálogo.</p>
+                        ${respaldo ? `<button type="button" class="btn btn-sm btn-light-x" data-recuperar><i class="fa-solid fa-clock-rotate-left mr-1"></i> Recuperar el pedido anterior (${Object.keys(respaldo.items).length} artículos)</button>` : ""}</div>`
                     : items.map(({ a, n }) => `
                         <div class="cart-item">
-                            <img class="thumb thumb-sm" src="${a.img ? e(a.img) : SIN_IMG}" data-fallback alt="">
+                            <a href="${Pedido.urlProducto(a, PEDIDO_ID)}" aria-label="Ver ${e(a.n)}"><img class="thumb thumb-sm" src="${a.img ? e(a.img) : SIN_IMG}" data-fallback alt=""></a>
                             <div class="info"><b class="text-truncate-2">${e(a.n)}</b><span>${App.money(a.p)} c/u · <b class="text-dark" style="display:inline">${App.money(a.p * n)}</b></span></div>
                             <div class="qty qty-sm">
                                 <button type="button" data-menos="${e(a.c)}" aria-label="Quitar uno"><i class="fa-solid ${n === 1 ? "fa-trash" : "fa-minus"}"></i></button>
-                                <input type="number" min="0" value="${n}" data-cant="${e(a.c)}" aria-label="Cantidad">
+                                <input type="number" min="0" inputmode="numeric" value="${n}" data-cant="${e(a.c)}" aria-label="Cantidad">
                                 <button type="button" data-mas="${e(a.c)}" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
                             </div>
                         </div>`).join("");
                 document.querySelectorAll("[data-cart-items]").forEach(el => el.innerHTML = html);
-                const t = total(), u = unidades();
+                const t = total(), u = carrito.unidades();
                 document.querySelectorAll("[data-cart-total]").forEach(el => el.textContent = App.money(t));
                 document.querySelectorAll("[data-cart-count]").forEach(el => el.textContent = carrito.size);
                 document.querySelectorAll("[data-cart-unidades]").forEach(el => el.textContent = App.num(u));
-                document.querySelectorAll("[data-cart-resumen]").forEach(el => el.textContent = carrito.size ? `${carrito.size} artículos · ${App.num(u)} unidades` : "Sin artículos");
+                document.querySelectorAll("[data-cart-resumen]").forEach(el => el.textContent = carrito.size ? `${carrito.size} ${carrito.size === 1 ? "artículo" : "artículos"} · ${App.num(u)} unidades` : "Sin artículos");
                 document.querySelectorAll("[data-continuar]").forEach(b => b.disabled = carrito.size === 0);
+                document.querySelectorAll("[data-vaciar]").forEach(b => b.disabled = carrito.size === 0);
                 const alumnos = parseInt(val("cantidadAlumnos"), 10);
                 const nenes = val("cantidadNenes") === "" ? null : parseInt(val("cantidadNenes"), 10);
                 document.getElementById("ayudaNenes").innerHTML = alumnos > 0 && nenes !== null && nenes >= 0 && nenes <= alumnos
                     ? `<i class="fa-solid fa-palette mr-1"></i><b>${nenes}</b> hojas de nene y <b>${alumnos - nenes}</b> de nena en el PDF.`
                     : '<i class="fa-solid fa-palette mr-1"></i>Define los dibujos de cada hoja del PDF.';
                 document.getElementById("porAlumno").textContent = alumnos > 0 ? App.money(t / alumnos) : "—";
+            }
+
+            async function vaciar() {
+                const ok = await App.confirm({ title: "¿Vaciar el pedido?", text: "Se van a quitar todos los artículos. Vas a poder deshacerlo.", confirmText: "Sí, vaciar", danger: true });
+                if (!ok) return;
+                const antes = carrito.vaciar();
+                renderGrilla(); renderCarrito();
+                const r = await Swal.fire({ toast: true, position: "bottom", icon: "info", title: "Pedido vaciado", showConfirmButton: true, confirmButtonText: "Deshacer", timer: 8000, timerProgressBar: true });
+                if (r.isConfirmed) { carrito.restaurar(antes); renderGrilla(); renderCarrito(); App.toast("Recuperamos tu pedido"); }
             }
 
             // ---------- Pasos ----------
@@ -354,34 +523,79 @@
 
             // ---------- Eventos ----------
             document.addEventListener("click", ev => {
-                const t = ev.target.closest("[data-add],[data-mas],[data-menos],[data-cat],[data-continuar],[data-volver],[data-vaciar]");
+                const t = ev.target.closest("[data-add],[data-mas],[data-menos],[data-cat],[data-continuar],[data-volver],[data-vaciar],[data-pag],[data-quitar],[data-vista],[data-f],[data-recuperar]");
                 if (!t) return;
-                if (t.dataset.add) { setCantidad(t.dataset.add, 1); App.toast("Agregado al pedido"); }
-                else if (t.dataset.mas) setCantidad(t.dataset.mas, (carrito.get(t.dataset.mas) || 0) + 1);
-                else if (t.dataset.menos) setCantidad(t.dataset.menos, (carrito.get(t.dataset.menos) || 0) - 1);
-                else if (t.hasAttribute("data-cat")) { categoria = t.dataset.cat; mostrados = POR_TANDA; renderCategorias(); renderGrilla(); }
+                if (t.dataset.add) setCantidad(t.dataset.add, 1, true);
+                else if (t.dataset.mas) setCantidad(t.dataset.mas, carrito.get(t.dataset.mas) + 1);
+                else if (t.dataset.menos) setCantidad(t.dataset.menos, carrito.get(t.dataset.menos) - 1);
+                else if (t.hasAttribute("data-cat")) { f.cat = t.dataset.cat; f.pagina = 1; refrescar(); }
                 else if (t.hasAttribute("data-continuar")) irAPaso(2);
                 else if (t.hasAttribute("data-volver")) irAPaso(1);
-                else if (t.hasAttribute("data-vaciar")) {
-                    App.confirm({ title: "¿Vaciar el pedido?", text: "Se van a quitar todos los artículos.", confirmText: "Sí, vaciar", danger: true })
-                        .then(ok => { if (ok) { carrito.clear(); guardarBorrador(); renderGrilla(); renderCarrito(); } });
+                else if (t.hasAttribute("data-vaciar")) vaciar();
+                else if (t.hasAttribute("data-pag")) { if (!t.disabled) irAPagina(+t.dataset.pag); }
+                else if (t.hasAttribute("data-quitar")) quitarFiltro(t.dataset.quitar);
+                else if (t.hasAttribute("data-vista")) { f.vista = t.dataset.vista; Pedido.Prefs.set("vista", f.vista); renderActivos(); renderGrilla(); }
+                else if (t.hasAttribute("data-recuperar")) {
+                    const r = carrito.respaldo();
+                    if (r) { carrito.restaurar(Object.entries(r.items).filter(([c]) => porCodigo.has(c))); renderGrilla(); renderCarrito(); App.toast("Recuperamos el pedido anterior"); }
                 }
+                else if (t.hasAttribute("data-f")) {
+                    const k = t.dataset.f;
+                    if (k === "orden") f.orden = t.dataset.v;
+                    else if (k === "cat") f.cat = t.dataset.v;
+                    else if (k === "porPagina") { f.porPagina = +t.dataset.v; Pedido.Prefs.set("porPagina", f.porPagina); }
+                    else f[k] = !f[k];
+                    f.pagina = 1;
+                    renderFiltrosModal(); refrescar();
+                }
+            });
+            document.addEventListener("keydown", ev => {
+                if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".f-pill.clear")) { ev.preventDefault(); quitarFiltro("todo"); }
             });
             document.addEventListener("change", ev => {
                 const c = ev.target.dataset && ev.target.dataset.cant;
                 if (c) setCantidad(c, ev.target.value);
+                if (ev.target.matches("[data-pag-select]")) irAPagina(+ev.target.value);
             });
+            document.addEventListener("input", ev => {
+                if (ev.target.id === "fMin" || ev.target.id === "fMax") {
+                    const v = ev.target.value.trim();
+                    f[ev.target.id === "fMin" ? "min" : "max"] = v === "" || isNaN(+v) ? "" : String(Math.max(0, +v));
+                    f.pagina = 1;
+                    renderActivos(); renderGrilla(); actualizarBotonVer();
+                }
+            });
+            document.getElementById("ordenRapido").addEventListener("change", ev => { f.orden = ev.target.value; f.pagina = 1; refrescar(); });
+            document.getElementById("filtrosLimpiar").addEventListener("click", () => { quitarFiltro("todo"); renderFiltrosModal(); });
+            $("#modalFiltros").on("show.bs.modal", renderFiltrosModal);
+            Pedido.modalConAtras("#modalFiltros");
+            Pedido.modalConAtras("#modalCarrito");
 
             let tBuscar;
-            document.getElementById("buscar").addEventListener("input", () => {
+            const buscar = document.getElementById("buscar");
+            buscar.addEventListener("input", () => {
                 clearTimeout(tBuscar);
-                tBuscar = setTimeout(() => { mostrados = POR_TANDA; renderGrilla(); }, 150);
+                tBuscar = setTimeout(() => { f.pagina = 1; renderActivos(); renderGrilla(); }, 180);
             });
-            document.getElementById("verMas").addEventListener("click", () => { mostrados += POR_TANDA; renderGrilla(); });
+            buscar.addEventListener("keydown", ev => { if (ev.key === "Enter") buscar.blur(); });
+            document.getElementById("limpiarBuscar").addEventListener("click", () => { buscar.value = ""; f.pagina = 1; renderActivos(); renderGrilla(); buscar.focus(); });
+            document.getElementById("limpiarTodo").addEventListener("click", () => quitarFiltro("todo"));
+
             ["nombreLista", "cantidadAlumnos", "cantidadNenes", "escuela", "salita", "observaciones", "docente"].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.addEventListener("input", () => { el.classList.remove("is-invalid"); guardarBorrador(); if (id === "cantidadAlumnos" || id === "cantidadNenes") renderCarrito(); });
+            });
+
+            // Cambios hechos en la ficha de un producto o en otra pestaña.
+            carrito.alCambiar(() => { renderGrilla(); renderCarrito(); });
+            window.addEventListener("pagehide", guardarVista);
+
+            // Ayuda para quien entra por primera vez.
+            if (!Pedido.Prefs.get("ayudaPedidoVista", false) && !ES_EDICION) document.getElementById("ayudaInicial").classList.remove("d-none");
+            document.getElementById("cerrarAyuda").addEventListener("click", () => {
+                Pedido.Prefs.set("ayudaPedidoVista", true);
+                document.getElementById("ayudaInicial").classList.add("d-none");
             });
 
             // ---------- Guardar ----------
@@ -398,7 +612,7 @@
                 if (carrito.size === 0) { irAPaso(1); return; }
 
                 const alumnos = parseInt(val("cantidadAlumnos"), 10);
-                const pocos = [...carrito.entries()].filter(([, n]) => n < alumnos).length;
+                const pocos = [...carrito.items.entries()].filter(([, n]) => n < alumnos).length;
                 if (pocos > 0) {
                     const ok = await App.confirm({
                         title: "Revisá las cantidades", icon: "question",
@@ -412,36 +626,49 @@
                 const texto = btn.innerHTML;
                 btn.disabled = true;
                 btn.innerHTML = '<span class="spinner-border spinner-border-sm mr-2" style="color:#fff"></span>Guardando...';
+                const nenes = val("cantidadNenes") === "" ? null : +val("cantidadNenes");
                 try {
                     const r = await App.api("api/pedidos/guardarAlumnos", {
                         method: "POST",
                         body: {
-                            pedidoId: ES_EDICION ? PEDIDO.id : 0,
+                            pedidoId: PEDIDO_ID,
                             nombreLista: val("nombreLista"),
                             cantidadAlumnos: alumnos,
-                            cantidadNenes: val("cantidadNenes") === "" ? null : +val("cantidadNenes"),
+                            cantidadNenes: nenes,
                             idUsuario: val("docente") ? +val("docente") : null,
                             nombreEscuela: val("escuela"),
                             nombreSalita: val("salita"),
                             observaciones: val("observaciones"),
-                            detalles: [...carrito.entries()].map(([c, n]) => ({ codigoArticulo: c, cantidad: n, precio: porCodigo.get(c).p }))
+                            detalles: [...carrito.items.entries()].map(([c, n]) => ({ codigoArticulo: c, cantidad: n, precio: porCodigo.get(c).p }))
                         }
                     });
-                    localStorage.removeItem(CLAVE_BORRADOR);
-                    const pdf = App.url(`api/pedidos/${r.pedidoId}/pdf?descargar=true`);
-                    App.descargar(pdf);
-                    await Swal.fire({
-                        icon: "success",
-                        title: ES_EDICION ? "¡Cambios guardados!" : "¡Pedido confirmado!",
-                        html: 'Se está descargando el <b>PDF</b> con el resumen y una hoja por alumno.<br><small class="text-muted">Si no se descargó, tocá "Descargar de nuevo".</small>',
-                        showDenyButton: true,
-                        confirmButtonText: "Ver pedido",
-                        denyButtonText: '<i class="fa-solid fa-file-pdf mr-1"></i> Descargar de nuevo',
-                        denyButtonColor: "#374151",
-                        allowOutsideClick: false,
-                        preDeny: () => { App.descargar(pdf); return false; }
+                    // El pedido ya está en la base: el carrito queda de respaldo y se libera.
+                    carrito.respaldar();
+                    carrito.items.clear();
+                    carrito.datos = {};
+                    carrito.guardar();
+                    sessionStorage.removeItem(CLAVE_VISTA);
+                    if (ES_EDICION && (PEDIDO.cantidadAlumnos !== alumnos || (PEDIDO.cantidadNenes ?? null) !== nenes)) PdfFondos.olvidar(r.pedidoId);
+
+                    const irAlPedido = () => setTimeout(() => location.href = App.url("Listas/Index?ver=" + r.pedidoId), 250);
+                    let descargado = false;
+                    PdfFondos.abrir({
+                        id: r.pedidoId, alumnos, nenes, nombre: val("nombreLista"),
+                        titulo: "Elegí los dibujos para imprimir",
+                        intro: `<i class="fa-solid fa-circle-check"></i><div><b>${ES_EDICION ? "¡Cambios guardados!" : "¡Pedido confirmado!"}</b> Ahora elegí el dibujo de cada hoja y descargá el PDF.</div>`,
+                        alDescargar: () => { descargado = true; $("#modalPdf").modal("hide"); },
+                        alDespues: () => $("#modalPdf").modal("hide"),
+                        alCerrar: async () => {
+                            if (descargado) {
+                                await Swal.fire({
+                                    icon: "success", title: "¡Listo!",
+                                    html: 'Se está descargando el <b>PDF</b> con el resumen y una hoja por alumno.<br><small class="text-muted">Lo podés volver a descargar desde "Mis pedidos".</small>',
+                                    confirmButtonText: "Ver el pedido", allowOutsideClick: false
+                                });
+                            }
+                            irAlPedido();
+                        }
                     });
-                    location.href = App.url("Listas/Index?ver=" + r.pedidoId);
                 } catch (ex) {
                     App.error(ex.message, "No se pudo guardar el pedido");
                     btn.disabled = false;
@@ -451,11 +678,12 @@
 
             // ---------- Inicio ----------
             cargarInicial();
-            renderCategorias();
-            renderGrilla();
+            const vistaGuardada = JSON.parse(sessionStorage.getItem(CLAVE_VISTA) || "{}");
+            if (vistaGuardada.q && urlCat === null) buscar.value = vistaGuardada.q;
+            refrescar();
             renderCarrito();
-            // Si se edita un pedido, se arranca mostrando el resumen.
             if (ES_EDICION) irAPaso(2);
+            else if (vistaGuardada.y && urlCat === null) setTimeout(() => window.scrollTo(0, vistaGuardada.y), 50);
         })();
     </script>
 }

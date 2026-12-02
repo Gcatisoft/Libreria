@@ -1,0 +1,75 @@
+@* Ventana para elegir los fondos del PDF hoja por hoja. La maneja wwwroot/js/pdf-fondos.js. *@
+<div class="modal fade" id="modalPdf" tabindex="-1" role="dialog" aria-labelledby="pdfTitulo" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content position-relative">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title" id="pdfTitulo"><i class="fa-solid fa-file-pdf mr-2" style="color:#dc2626"></i>Imprimir las hojas</h5>
+                    <div class="small text-muted text-truncate" id="pdfSub"></div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert-x ok mb-3 d-none" id="pdfIntro"></div>
+
+                <section class="pdf-step">
+                    <h6 class="pdf-step-title"><span class="n">1</span> ¿Cuántos son nenes?</h6>
+                    <div class="d-flex align-items-center flex-wrap" style="gap:.75rem">
+                        <div class="qty qty-lg">
+                            <button type="button" data-nenes-delta="-1" aria-label="Un nene menos"><i class="fa-solid fa-minus"></i></button>
+                            <input type="number" min="0" inputmode="numeric" id="pdfNenes" aria-label="Cantidad de nenes" placeholder="—" />
+                            <button type="button" data-nenes-delta="1" aria-label="Un nene más"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                        <div class="pdf-reparto" id="pdfReparto"></div>
+                    </div>
+                </section>
+
+                <section class="pdf-step">
+                    <h6 class="pdf-step-title"><span class="n">2</span> Dibujo para las hojas de <b class="txt-nene">nenes</b></h6>
+                    <div class="fondos" data-grupo="nene"></div>
+                </section>
+
+                <section class="pdf-step">
+                    <h6 class="pdf-step-title"><span class="n">3</span> Dibujo para las hojas de <b class="txt-nena">nenas</b></h6>
+                    <div class="fondos" data-grupo="nena"></div>
+                </section>
+
+                <section class="pdf-step mb-0">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap:.5rem">
+                        <h6 class="pdf-step-title mb-0"><span class="n">4</span> Revisá hoja por hoja <span class="text-muted fw-600" id="pdfCantHojas"></span></h6>
+                        <button type="button" class="btn btn-sm btn-light-x" id="pdfRestablecer"><i class="fa-solid fa-rotate-left mr-1"></i> Deshacer cambios</button>
+                    </div>
+                    <p class="form-hint mt-0 mb-2"><i class="fa-solid fa-hand-pointer mr-1"></i>Tocá una hoja para cambiarle el dibujo o indicar si es de nene o de nena.</p>
+                    <div class="hojas" id="pdfHojas"></div>
+                </section>
+
+                <div class="custom-control custom-checkbox mt-3">
+                    <input type="checkbox" class="custom-control-input" id="pdfResumen" checked />
+                    <label class="custom-control-label" for="pdfResumen">Incluir la hoja de resumen al principio</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light-x mr-auto d-none" id="pdfDespues">Lo hago después</button>
+                <button type="button" class="btn btn-light-x" id="pdfVer"><i class="fa-regular fa-eye mr-1"></i> Ver</button>
+                <button type="button" class="btn btn-brand btn-lg-mobile" id="pdfDescargar"><i class="fa-solid fa-download mr-1"></i> Descargar PDF</button>
+            </div>
+
+            <!-- Editor de una hoja -->
+            <div class="hoja-editor" id="hojaEditor" aria-hidden="true">
+                <div class="hoja-editor-box" role="dialog" aria-labelledby="hojaEditorTitulo">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <button type="button" class="btn-icon" data-hoja-ir="-1" aria-label="Hoja anterior"><i class="fa-solid fa-chevron-left"></i></button>
+                        <h6 class="m-0 fw-700" id="hojaEditorTitulo">Hoja N° 1</h6>
+                        <button type="button" class="btn-icon" data-hoja-ir="1" aria-label="Hoja siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    <div class="segmented mb-3" role="group" aria-label="Nene o nena">
+                        <button type="button" data-hoja-g="e"><i class="fa-solid fa-person mr-1"></i> Nene</button>
+                        <button type="button" data-hoja-g="a"><i class="fa-solid fa-person-dress mr-1"></i> Nena</button>
+                    </div>
+                    <div class="fondos fondos-5" id="hojaEditorFondos"></div>
+                    <button type="button" class="btn btn-brand btn-block btn-lg mt-3" id="hojaEditorListo"><i class="fa-solid fa-check mr-1"></i> Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
