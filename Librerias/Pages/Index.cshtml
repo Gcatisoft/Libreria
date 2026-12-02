@@ -8,11 +8,14 @@
     var saludo = hora < 12 ? "Buen día" : hora < 20 ? "Buenas tardes" : "Buenas noches";
 }
 
-<div class="page-head">
-    <div>
+<div class="card-x hero mb-3">
+    <img src="~/image/logo-delnorte.webp" alt="Del Norte - Librerías y Jugueterías" class="hero-logo" width="96" height="96" />
+    <div class="min-w-0 flex-fill">
+        <div class="hero-kicker">Del Norte · Librerías y Jugueterías</div>
         <h1>@saludo, @nombre 👋</h1>
         <p>@(Model.EsAdmin ? "Este es el resumen general del sistema." : "Desde acá armás y seguís las listas de útiles de tus salitas.")</p>
     </div>
+    <a asp-page="/Listas/Create" class="btn btn-brand btn-lg d-none d-md-inline-flex align-items-center"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
 </div>
 
 <div class="row">
