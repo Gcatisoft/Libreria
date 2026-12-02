@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -29,6 +29,9 @@ namespace Librerias.Models
         public string NombreEscuela { get; set; }
         public string NombreSalita { get; set; }
         public string Observaciones { get; set; }
+
+        /// <summary>Cuantos alumnos son nenes (el resto, nenas). Define los fondos del PDF.</summary>
+        public int? CantidadNenes { get; set; }
 
         public List<PedidoDetalle> Detalles { get; set; } = new();
     }

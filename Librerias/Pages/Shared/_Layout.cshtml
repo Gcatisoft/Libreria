@@ -23,7 +23,7 @@
                 <div class="nav-section">General</div>
                 <a class="side-link @(Activo("") ? "active" : "")" asp-page="/Index"><i class="fa-solid fa-house"></i> Inicio</a>
                 <a class="side-link @(Activo("/listas/create") ? "active" : "")" asp-page="/Listas/Create"><i class="fa-solid fa-circle-plus"></i> Nuevo pedido</a>
-                <a class="side-link @(Activo("/listas/index", "/listas/imprimir") || path == "/listas" ? "active" : "")" asp-page="/Listas/Index"><i class="fa-solid fa-clipboard-list"></i> @(esAdmin ? "Pedidos" : "Mis pedidos")</a>
+                <a class="side-link @(Activo("/listas/index") || path == "/listas" ? "active" : "")" asp-page="/Listas/Index"><i class="fa-solid fa-clipboard-list"></i> @(esAdmin ? "Pedidos" : "Mis pedidos")</a>
                 @if (esAdmin)
                 {
                     <div class="nav-section">Administración</div>

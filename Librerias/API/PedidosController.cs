@@ -1,6 +1,7 @@
-﻿using Librerias.Models;
+using Librerias.Models;
 using Librerias.Utilidades;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -16,10 +17,12 @@ namespace Librerias.API
     public class PedidosController : ControllerBase
     {
         private readonly LibreriasContext _context;
+        private readonly IWebHostEnvironment _env;
 
-        public PedidosController(LibreriasContext context)
+        public PedidosController(LibreriasContext context, IWebHostEnvironment env)
         {
             _context = context;
+            _env = env;
         }
 
         private bool PuedeVer(Pedido p) => User.EsAdmin() || p.IdUsuarioCreo == User.IdUsuario();
@@ -34,6 +37,8 @@ namespace Librerias.API
                 return BadRequest(new { message = "Agregá al menos un artículo." });
             if (data.CantidadAlumnos < 1 || data.CantidadAlumnos > 500)
                 return BadRequest(new { message = "La cantidad de alumnos debe estar entre 1 y 500." });
+            if (data.CantidadNenes.HasValue && (data.CantidadNenes < 0 || data.CantidadNenes > data.CantidadAlumnos))
+                return BadRequest(new { message = "La cantidad de nenes no puede superar la cantidad de alumnos." });
             if (string.IsNullOrWhiteSpace(data.NombreLista))
                 return BadRequest(new { message = "Ingresá un nombre para la lista." });
 
@@ -83,6 +88,7 @@ namespace Librerias.API
 
             pedido.NombreLista = data.NombreLista.Trim();
             pedido.CantidadAlumnos = data.CantidadAlumnos;
+            pedido.CantidadNenes = data.CantidadNenes;
             pedido.NombreEscuela = data.NombreEscuela?.Trim();
             pedido.NombreSalita = data.NombreSalita?.Trim();
             pedido.Observaciones = data.Observaciones?.Trim();
@@ -187,6 +193,7 @@ namespace Librerias.API
                 nombreLista = pedido.NombreLista,
                 fecha = pedido.Fecha,
                 cantidadAlumnos = pedido.CantidadAlumnos,
+                cantidadNenes = pedido.CantidadNenes,
                 importeTotal = pedido.ImporteTotal,
                 idUsuario = pedido.IdUsuarioCreo,
                 docente = pedido.Usuarios == null ? "" : $"{pedido.Usuarios.Nombre} {pedido.Usuarios.Apellido}".Trim(),
@@ -196,6 +203,29 @@ namespace Librerias.API
                 detalles,
                 alumnos
             });
+        }
+
+        /// <summary>PDF del pedido (resumen + hoja por alumno con fondos de nene/nena).</summary>
+        [HttpGet("{id}/pdf")]
+        public async Task<IActionResult> Pdf(int id, int? nenes, int fondoNene = 0, int fondoNena = 0,
+                                             bool resumen = true, int? alumno = null, bool descargar = false)
+        {
+            var pedido = await _context.Pedido.Include(p => p.Usuarios).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+            if (!PuedeVer(pedido)) return Forbid();
+
+            var (pdf, archivo) = await PedidoPdf.GenerarAsync(_context, pedido, new OpcionesPdf
+            {
+                Nenes = nenes,
+                FondoNene = fondoNene,
+                FondoNena = fondoNena,
+                Resumen = resumen,
+                Alumno = alumno
+            }, _env.WebRootPath);
+
+            if (descargar) return File(pdf, "application/pdf", archivo);
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{archivo}\"";
+            return File(pdf, "application/pdf");
         }
 
         [HttpDelete("{id}")]
@@ -220,6 +250,7 @@ namespace Librerias.API
             public string NombreLista { get; set; }
             public int CantidadAlumnos { get; set; }
             public int? IdUsuario { get; set; }
+            public int? CantidadNenes { get; set; }
             public string NombreEscuela { get; set; }
             public string NombreSalita { get; set; }
             public string Observaciones { get; set; }

@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Librerias.Pages.Listas.IndexModel
 @{
     ViewData["Title"] = Model.EsAdmin ? "Pedidos" : "Mis pedidos";
@@ -101,11 +101,12 @@ else
                         <td data-label="Por alumno" class="text-right text-muted">@porAlumno.ToString("C2", ar)</td>
                         <td class="actions">
                             <button class="btn-action" data-ver="@p.Id" title="Ver detalle"><i class="fa-regular fa-eye"></i></button>
+                            <button class="btn-action" data-pdf="@p.Id" data-alumnos="@p.CantidadAlumnos" data-nenes="@p.CantidadNenes" data-nombre="@p.NombreLista" title="PDF"><i class="fa-solid fa-file-pdf" style="color:#dc2626"></i></button>
                             <a class="btn-action" asp-page="Create" asp-route-id="@p.Id" title="Editar"><i class="fa-solid fa-pen"></i></a>
                             <div class="dropdown d-inline-block">
                                 <button class="btn-action" data-toggle="dropdown" title="Más opciones"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                 <div class="dropdown-menu dropdown-menu-right">
-                                    <a class="dropdown-item" asp-page="Imprimir" asp-route-id="@p.Id" target="_blank"><i class="fa-solid fa-print"></i> Imprimir hojas por alumno</a>
+                                    <a class="dropdown-item" href="#" data-pdf="@p.Id" data-alumnos="@p.CantidadAlumnos" data-nenes="@p.CantidadNenes" data-nombre="@p.NombreLista"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</a>
                                     <a class="dropdown-item" asp-page="Create" asp-route-copiar="@p.Id"><i class="fa-regular fa-copy"></i> Duplicar pedido</a>
                                     <div class="dropdown-divider"></div>
                                     <a class="dropdown-item text-danger" href="#" data-eliminar="@p.Id" data-nombre="@p.NombreLista"><i class="fa-solid fa-trash text-danger"></i> Eliminar</a>
@@ -138,13 +139,64 @@ else
             <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-soft-danger" id="detalleEliminar"><i class="fa-solid fa-trash mr-1"></i> Eliminar</button>
                 <div class="d-flex flex-wrap" style="gap:.5rem">
-                    <a class="btn btn-light-x" id="detalleImprimir" target="_blank"><i class="fa-solid fa-print mr-1"></i> Imprimir</a>
+                    <button type="button" class="btn btn-light-x" id="detalleImprimir"><i class="fa-solid fa-file-pdf mr-1" style="color:#dc2626"></i> PDF</button>
                     <a class="btn btn-brand" id="detalleEditar"><i class="fa-solid fa-pen mr-1"></i> Editar</a>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Modal PDF -->
+<div class="modal fade" id="modalPdf" tabindex="-1" role="dialog" aria-labelledby="pdfTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title" id="pdfTitulo"><i class="fa-solid fa-file-pdf mr-2" style="color:#dc2626"></i>Descargar PDF</h5>
+                    <div class="small text-muted text-truncate" id="pdfSub"></div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-row align-items-end">
+                    <div class="form-group col-sm-5">
+                        <label for="pdfNenes">¿Cuántos son nenes?</label>
+                        <input type="number" min="0" class="form-control" id="pdfNenes" placeholder="Sin indicar" />
+                    </div>
+                    <div class="form-group col-sm-7">
+                        <div class="form-hint mb-2" id="pdfReparto"></div>
+                    </div>
+                </div>
+                <h6 class="form-section-title"><i class="fa-solid fa-person mr-1" style="color:#2563eb"></i> Fondo para nenes</h6>
+                <div class="fondos mb-3" data-grupo="nene"></div>
+                <h6 class="form-section-title"><i class="fa-solid fa-person-dress mr-1" style="color:#db2777"></i> Fondo para nenas</h6>
+                <div class="fondos mb-3" data-grupo="nena"></div>
+                <div class="custom-control custom-checkbox">
+                    <input type="checkbox" class="custom-control-input" id="pdfResumen" checked />
+                    <label class="custom-control-label" for="pdfResumen">Incluir la hoja de resumen al principio</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light-x" id="pdfVer"><i class="fa-regular fa-eye mr-1"></i> Ver</button>
+                <button type="button" class="btn btn-brand" id="pdfDescargar"><i class="fa-solid fa-download mr-1"></i> Descargar PDF</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .fondos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+        @@media (min-width: 576px) { .fondos { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+        .fondo { border: 2px solid var(--line); border-radius: 12px; padding: 4px; cursor: pointer; text-align: center; font-size: .72rem; font-weight: 600; color: var(--ink-2); background: #fff; transition: border-color .15s, box-shadow .15s; }
+        .fondo img, .fondo .mix { width: 100%; aspect-ratio: 210 / 297; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 3px; }
+        .fondo .mix { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; overflow: hidden; }
+        .fondo .mix img { margin: 0; border-radius: 0; aspect-ratio: auto; height: 100%; }
+        .fondo:hover { border-color: #fdba74; }
+        .fondo.sel { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-100); }
+    </style>
+}
 
 @section Scripts {
     <script>
@@ -185,6 +237,66 @@ else
                 } catch (ex) { App.error(ex.message); }
             }
 
+            // ---------- PDF ----------
+            const FONDOS = {
+                nene: ["Espacio", "Dinosaurios", "Fútbol", "Autos", "Súper héroe"],
+                nena: ["Mariposas", "Arcoíris", "Corazones", "Estrellas", "Princesa"]
+            };
+            const elegido = { nene: 0, nena: 0 };
+            let pdfPedido = null;
+            window.esNene = (n, nenes) => nenes === null || nenes === undefined || nenes === "" ? n % 2 === 1 : n <= +nenes;
+
+            function renderFondos() {
+                document.querySelectorAll(".fondos").forEach(cont => {
+                    const g = cont.dataset.grupo;
+                    const url = i => App.url(`fondos/${g}-${i}.svg`);
+                    cont.innerHTML = `<div class="fondo ${elegido[g] === 0 ? "sel" : ""}" data-fondo="0" data-g="${g}">
+                            <div class="mix"><img src="${url(1)}" alt=""><img src="${url(2)}" alt=""><img src="${url(3)}" alt=""><img src="${url(4)}" alt=""></div>Variados</div>` +
+                        FONDOS[g].map((n, i) => `<div class="fondo ${elegido[g] === i + 1 ? "sel" : ""}" data-fondo="${i + 1}" data-g="${g}">
+                            <img src="${url(i + 1)}" alt="" loading="lazy">${n}</div>`).join("");
+                });
+            }
+            function actualizarReparto() {
+                const n = document.getElementById("pdfNenes").value;
+                const total = pdfPedido.alumnos;
+                document.getElementById("pdfReparto").innerHTML = n === ""
+                    ? "Sin indicar: las hojas se alternan nene / nena."
+                    : (+n < 0 || +n > total) ? `<span class="text-danger">Tiene que ser entre 0 y ${total}.</span>`
+                    : `<b>${n}</b> hojas de nene y <b>${total - n}</b> de nena (de ${total} alumnos).`;
+            }
+            function abrirPdf(id, alumnos, nenes, nombre) {
+                pdfPedido = { id, alumnos: +alumnos };
+                document.getElementById("pdfSub").textContent = nombre || "";
+                const inp = document.getElementById("pdfNenes");
+                inp.max = alumnos; inp.value = nenes ?? "";
+                actualizarReparto(); renderFondos();
+                $("#modalDetalle").modal("hide");
+                $("#modalPdf").modal("show");
+            }
+            function urlPdf(descargar) {
+                const n = document.getElementById("pdfNenes").value;
+                const q = new URLSearchParams({ fondoNene: elegido.nene, fondoNena: elegido.nena, resumen: document.getElementById("pdfResumen").checked, descargar });
+                if (n !== "") q.set("nenes", n);
+                return App.url(`api/pedidos/${pdfPedido.id}/pdf?${q}`);
+            }
+            function validoPdf() {
+                const n = document.getElementById("pdfNenes").value;
+                if (n !== "" && (+n < 0 || +n > pdfPedido.alumnos)) { App.toast("Revisá la cantidad de nenes", "warning"); return false; }
+                return true;
+            }
+            document.getElementById("pdfNenes").addEventListener("input", actualizarReparto);
+            document.getElementById("modalPdf").addEventListener("click", e => {
+                const f = e.target.closest("[data-fondo]");
+                if (f) { elegido[f.dataset.g] = +f.dataset.fondo; renderFondos(); }
+            });
+            document.getElementById("pdfVer").addEventListener("click", () => { if (validoPdf()) window.open(urlPdf(false), "_blank"); });
+            document.getElementById("pdfDescargar").addEventListener("click", () => {
+                if (!validoPdf()) return;
+                App.descargar(urlPdf(true));
+                App.toast("Generando el PDF...", "info");
+                $("#modalPdf").modal("hide");
+            });
+
             let actual = null;
             async function ver(id) {
                 const cuerpo = document.getElementById("detalleCuerpo");
@@ -199,7 +311,6 @@ else
                     document.getElementById("detalleTitulo").textContent = d.nombreLista;
                     document.getElementById("detalleSub").textContent = new Date(d.fecha).toLocaleDateString("es-AR") + (d.docente ? " · " + d.docente : "");
                     document.getElementById("detalleEditar").href = App.url("Listas/Create?id=" + d.id);
-                    document.getElementById("detalleImprimir").href = App.url("Listas/Imprimir?id=" + d.id);
                     const porAlumno = d.cantidadAlumnos ? d.importeTotal / d.cantidadAlumnos : 0;
                     cuerpo.innerHTML = `
                         <div class="info-grid">
@@ -237,10 +348,10 @@ else
                                     <thead><tr><th>Alumno</th><th class="text-right">Artículos</th><th class="text-right">Monto</th><th class="text-right">Hoja</th></tr></thead>
                                     <tbody>${d.alumnos.map(a => `
                                         <tr>
-                                            <td class="cell-main fw-600">Alumno ${a.numero}</td>
+                                            <td class="cell-main fw-600">${esNene(a.numero, d.cantidadNenes) ? '<span class="badge-x badge-info mr-1">Nene</span>' : '<span class="badge-x mr-1" style="background:#fdf2f8;color:#db2777">Nena</span>'} Alumno ${a.numero}</td>
                                             <td data-label="Artículos" class="text-right">${a.articulos}</td>
                                             <td data-label="Monto" class="text-right fw-700">${App.money(a.monto)}</td>
-                                            <td class="actions"><a class="btn btn-sm btn-light-x" target="_blank" href="${App.url("Listas/Imprimir?id=" + d.id + "&alumno=" + a.numero)}"><i class="fa-solid fa-print mr-1"></i> Imprimir</a></td>
+                                            <td class="actions"><a class="btn btn-sm btn-light-x" target="_blank" href="${App.url(`api/pedidos/${d.id}/pdf?alumno=${a.numero}`)}"><i class="fa-solid fa-file-pdf mr-1" style="color:#dc2626"></i> PDF</a></td>
                                         </tr>`).join("")}
                                     </tbody>
                                 </table>
@@ -256,9 +367,12 @@ else
                 const bv = e.target.closest("[data-ver]");
                 if (bv) { e.preventDefault(); ver(bv.dataset.ver); return; }
                 const be = e.target.closest("[data-eliminar]");
-                if (be) { e.preventDefault(); eliminar(be.dataset.eliminar, be.dataset.nombre); }
+                if (be) { e.preventDefault(); eliminar(be.dataset.eliminar, be.dataset.nombre); return; }
+                const bp = e.target.closest("[data-pdf]");
+                if (bp) { e.preventDefault(); abrirPdf(bp.dataset.pdf, bp.dataset.alumnos, bp.dataset.nenes, bp.dataset.nombre); }
             });
             document.getElementById("detalleEliminar").addEventListener("click", () => actual && eliminar(actual.id, actual.nombreLista));
+            document.getElementById("detalleImprimir").addEventListener("click", () => actual && abrirPdf(actual.id, actual.cantidadAlumnos, actual.cantidadNenes, actual.nombreLista));
 
             // Abrir un pedido directo: Listas?ver=ID (por ejemplo, al terminar de guardarlo)
             const verId = new URLSearchParams(location.search).get("ver");

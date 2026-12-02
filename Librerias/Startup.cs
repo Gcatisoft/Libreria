@@ -38,6 +38,8 @@ namespace Librerias
             // horaria y el codigo usa DateTime.Now; sin este switch Npgsql rechaza
             // los DateTime que no son UTC.
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+            // QuestPDF: licencia Community, gratuita para empresas con facturacion anual menor a USD 1M.
+            QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
             services.AddDbContext<LibreriasContext>(options => options.UseNpgsql(Configuration.GetConnectionString("db")));
             services.AddControllersWithViews().AddRazorRuntimeCompilation();
             services.AddRazorPages();

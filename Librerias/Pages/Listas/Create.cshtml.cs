@@ -21,7 +21,7 @@ namespace Librerias.Pages.Listas
 
         public record ArticuloVM(string c, string n, string cat, string img, decimal p);
         public record DocenteVM(int id, string nombre);
-        public record PedidoVM(int id, string nombreLista, int cantidadAlumnos, int idUsuario, string nombreEscuela,
+        public record PedidoVM(int id, string nombreLista, int cantidadAlumnos, int? cantidadNenes, int idUsuario, string nombreEscuela,
                                string nombreSalita, string observaciones, Dictionary<string, int> items);
 
         public List<ArticuloVM> Articulos { get; set; } = new();
@@ -51,6 +51,7 @@ namespace Librerias.Pages.Listas
                     EsEdicion ? p.Id : 0,
                     EsEdicion ? p.NombreLista : $"{p.NombreLista} (copia)",
                     p.CantidadAlumnos,
+                    p.CantidadNenes,
                     EsEdicion ? p.IdUsuarioCreo : User.IdUsuario(),
                     p.NombreEscuela, p.NombreSalita, p.Observaciones, items);
             }

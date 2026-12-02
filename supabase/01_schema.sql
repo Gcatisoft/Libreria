@@ -85,3 +85,6 @@ ALTER TABLE "Usuarios"
   ALTER COLUMN "Borrado" SET DEFAULT false, ALTER COLUMN "Borrado" SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_email ON "Usuarios"(lower("Email"));
 -- Fotos de articulos: bucket publico "articulos" en Supabase Storage (creado por API).
+
+-- PDF con fondos: cuantos alumnos del pedido son nenes (el resto, nenas).
+ALTER TABLE "Pedido" ADD COLUMN IF NOT EXISTS "CantidadNenes" integer;

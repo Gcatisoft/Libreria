@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model Librerias.Pages.Listas.CreateModel
 @{
     ViewData["Title"] = Model.EsEdicion ? "Editar pedido" : "Nuevo pedido";
@@ -79,16 +79,22 @@
                         <div class="form-hint">El pedido queda a nombre de este docente.</div>
                     </div>
                 }
+                <div class="form-group">
+                    <label for="nombreLista" class="req">Nombre de la lista</label>
+                    <input id="nombreLista" class="form-control" maxlength="150" placeholder="Ej: Sala de 4 - Turno mañana 2027" />
+                    <div class="invalid-feedback">Ingresá un nombre para la lista.</div>
+                </div>
                 <div class="form-row">
-                    <div class="form-group col-sm-8">
-                        <label for="nombreLista" class="req">Nombre de la lista</label>
-                        <input id="nombreLista" class="form-control" maxlength="150" placeholder="Ej: Sala de 4 - Turno mañana 2027" />
-                        <div class="invalid-feedback">Ingresá un nombre para la lista.</div>
-                    </div>
-                    <div class="form-group col-sm-4">
+                    <div class="form-group col-6">
                         <label for="cantidadAlumnos" class="req">Cantidad de alumnos</label>
                         <input id="cantidadAlumnos" type="number" min="1" max="500" inputmode="numeric" class="form-control" placeholder="Ej: 25" />
                         <div class="invalid-feedback">Entre 1 y 500.</div>
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="cantidadNenes">¿Cuántos son nenes?</label>
+                        <input id="cantidadNenes" type="number" min="0" inputmode="numeric" class="form-control" placeholder="Ej: 12" />
+                        <div class="invalid-feedback">No puede superar la cantidad de alumnos.</div>
+                        <div class="form-hint" id="ayudaNenes"><i class="fa-solid fa-palette mr-1"></i>Define los dibujos de cada hoja del PDF.</div>
                     </div>
                 </div>
                 <div class="form-row">
@@ -199,7 +205,7 @@
                     if (a && a.p > 0 && n > 0) carrito.set(c, n); else omitidos.push(a ? a.n : c);
                 });
                 const d = desde.datos || {};
-                set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos);
+                set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos); set("cantidadNenes", d.cantidadNenes);
                 set("escuela", d.nombreEscuela); set("salita", d.nombreSalita); set("observaciones", d.observaciones);
                 if (document.getElementById("docente")) set("docente", d.idUsuario || USUARIO);
                 if (borrador && desde === borrador) {
@@ -222,7 +228,7 @@
                 localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
                     items,
                     datos: {
-                        nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), nombreEscuela: val("escuela"),
+                        nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), cantidadNenes: val("cantidadNenes"), nombreEscuela: val("escuela"),
                         nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null
                     }
                 }));
@@ -321,6 +327,10 @@
                 document.querySelectorAll("[data-cart-resumen]").forEach(el => el.textContent = carrito.size ? `${carrito.size} artículos · ${App.num(u)} unidades` : "Sin artículos");
                 document.querySelectorAll("[data-continuar]").forEach(b => b.disabled = carrito.size === 0);
                 const alumnos = parseInt(val("cantidadAlumnos"), 10);
+                const nenes = val("cantidadNenes") === "" ? null : parseInt(val("cantidadNenes"), 10);
+                document.getElementById("ayudaNenes").innerHTML = alumnos > 0 && nenes !== null && nenes >= 0 && nenes <= alumnos
+                    ? `<i class="fa-solid fa-palette mr-1"></i><b>${nenes}</b> hojas de nene y <b>${alumnos - nenes}</b> de nena en el PDF.`
+                    : '<i class="fa-solid fa-palette mr-1"></i>Define los dibujos de cada hoja del PDF.';
                 document.getElementById("porAlumno").textContent = alumnos > 0 ? App.money(t / alumnos) : "—";
             }
 
@@ -368,15 +378,16 @@
                 tBuscar = setTimeout(() => { mostrados = POR_TANDA; renderGrilla(); }, 150);
             });
             document.getElementById("verMas").addEventListener("click", () => { mostrados += POR_TANDA; renderGrilla(); });
-            ["nombreLista", "cantidadAlumnos", "escuela", "salita", "observaciones", "docente"].forEach(id => {
+            ["nombreLista", "cantidadAlumnos", "cantidadNenes", "escuela", "salita", "observaciones", "docente"].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                el.addEventListener("input", () => { el.classList.remove("is-invalid"); guardarBorrador(); if (id === "cantidadAlumnos") renderCarrito(); });
+                el.addEventListener("input", () => { el.classList.remove("is-invalid"); guardarBorrador(); if (id === "cantidadAlumnos" || id === "cantidadNenes") renderCarrito(); });
             });
 
             // ---------- Guardar ----------
             document.getElementById("btnConfirmar").addEventListener("click", async () => {
-                const req = [["nombreLista", v => v.length > 0], ["cantidadAlumnos", v => +v >= 1 && +v <= 500 && Number.isInteger(+v)], ["escuela", v => v.length > 0], ["salita", v => v.length > 0]];
+                const req = [["nombreLista", v => v.length > 0], ["cantidadAlumnos", v => +v >= 1 && +v <= 500 && Number.isInteger(+v)], ["escuela", v => v.length > 0], ["salita", v => v.length > 0],
+                    ["cantidadNenes", v => v === "" || (Number.isInteger(+v) && +v >= 0 && +v <= +val("cantidadAlumnos"))]];
                 let primero = null;
                 req.forEach(([id, ok]) => {
                     const valido = ok(val(id));
@@ -408,6 +419,7 @@
                             pedidoId: ES_EDICION ? PEDIDO.id : 0,
                             nombreLista: val("nombreLista"),
                             cantidadAlumnos: alumnos,
+                            cantidadNenes: val("cantidadNenes") === "" ? null : +val("cantidadNenes"),
                             idUsuario: val("docente") ? +val("docente") : null,
                             nombreEscuela: val("escuela"),
                             nombreSalita: val("salita"),
@@ -416,17 +428,19 @@
                         }
                     });
                     localStorage.removeItem(CLAVE_BORRADOR);
-                    const res = await Swal.fire({
+                    const pdf = App.url(`api/pedidos/${r.pedidoId}/pdf?descargar=true`);
+                    App.descargar(pdf);
+                    await Swal.fire({
                         icon: "success",
                         title: ES_EDICION ? "¡Cambios guardados!" : "¡Pedido confirmado!",
-                        text: "Ya podés ver el reparto por alumno o imprimir las hojas.",
+                        html: 'Se está descargando el <b>PDF</b> con el resumen y una hoja por alumno.<br><small class="text-muted">Si no se descargó, tocá "Descargar de nuevo".</small>',
                         showDenyButton: true,
                         confirmButtonText: "Ver pedido",
-                        denyButtonText: "Imprimir hojas",
+                        denyButtonText: '<i class="fa-solid fa-file-pdf mr-1"></i> Descargar de nuevo',
                         denyButtonColor: "#374151",
-                        allowOutsideClick: false
+                        allowOutsideClick: false,
+                        preDeny: () => { App.descargar(pdf); return false; }
                     });
-                    if (res.isDenied) window.open(App.url("Listas/Imprimir?id=" + r.pedidoId), "_blank");
                     location.href = App.url("Listas/Index?ver=" + r.pedidoId);
                 } catch (ex) {
                     App.error(ex.message, "No se pudo guardar el pedido");

@@ -64,6 +64,15 @@
             return data;
         },
 
+        descargar(url) {
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        },
+
         imgFallback(img) {
             img.onerror = null;
             img.src = App.url("image/producto-sin-imagen.jpg");
