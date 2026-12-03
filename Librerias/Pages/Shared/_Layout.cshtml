@@ -1,4 +1,4 @@
-﻿@{
+@{
     var path = Context.Request.Path.ToString().ToLowerInvariant().TrimEnd('/');
     bool Activo(params string[] rutas) => rutas.Any(r => r == "" ? (path == "" || path == "/index") : path.StartsWith(r));
     var esAdmin = User.EsAdmin();
@@ -16,8 +16,8 @@
     <div class="app">
         <aside class="sidebar" id="sidebar" aria-label="Menú principal">
             <a class="sidebar-brand" asp-page="/Index">
-                <img src="~/image/logo-delnorte.webp" alt="Del Norte" width="44" height="44" />
-                <div class="brand-text">Del Norte<small>Librerías y Jugueterías</small></div>
+                <img src="~/image/logo.png" alt="Lista Express" width="64" height="40" />
+                <div class="brand-text">Lista Express<small>Listas escolares</small></div>
             </a>
             <nav class="sidebar-nav">
                 <div class="nav-section">General</div>
