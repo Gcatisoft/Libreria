@@ -72,6 +72,7 @@ namespace Librerias
                 options.Conventions.AuthorizeFolder("/");
                 options.Conventions.AuthorizeFolder("/Articulos", "Admin");
                 options.Conventions.AuthorizeFolder("/Usuarios", "Admin");
+                options.Conventions.AuthorizeFolder("/Reportes", "Admin");
                 options.Conventions.AllowAnonymousToPage("/Login");
                 options.Conventions.AllowAnonymousToPage("/CrearUsuario");
                 options.Conventions.AllowAnonymousToPage("/Error");

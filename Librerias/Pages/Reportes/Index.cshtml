@@ -1,0 +1,286 @@
+@page
+@model Librerias.Pages.Reportes.IndexModel
+@{
+    ViewData["Title"] = "Reportes";
+    var ar = new System.Globalization.CultureInfo("es-AR");
+    string M(decimal v) => v.ToString("C0", ar);
+    string N(int v) => v.ToString("N0", ar);
+    var filtros = new Dictionary<string, string>
+    {
+        ["Desde"] = Model.Desde?.ToString("yyyy-MM-dd"),
+        ["Hasta"] = Model.Hasta?.ToString("yyyy-MM-dd"),
+        ["Docente"] = Model.Docente?.ToString()
+    }.Where(k => k.Value != null).ToDictionary(k => k.Key, k => k.Value);
+    string Exportar(string tipo) { var d = new Dictionary<string, string>(filtros) { ["tipo"] = tipo }; return Url.Page("/Reportes/Index", "Exportar", d); }
+    var maxMes = Model.Meses.Count > 0 ? Math.Max(1, Model.Meses.Max(m => m.Importe)) : 1;
+    var maxArt = Model.TopArticulos.Count > 0 ? Math.Max(1, Model.TopArticulos.Max(a => a.Unidades)) : 1;
+    var maxCat = Model.Categorias.Count > 0 ? Math.Max(1, Model.Categorias.Max(a => a.Importe)) : 1;
+    var hayFiltro = filtros.Count > 0;
+    var meses = new[] { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" };
+}
+
+<div class="reportes">
+<div class="page-head">
+    <div>
+        <h1>Reportes</h1>
+        <p>Estadísticas de pedidos, artículos, escuelas y docentes. Todo se puede descargar para abrir en Excel.</p>
+    </div>
+    <div class="actions">
+        <div class="dropdown">
+            <button class="btn btn-brand dropdown-toggle" data-toggle="dropdown"><i class="fa-solid fa-file-excel mr-2"></i>Descargar Excel</button>
+            <div class="dropdown-menu dropdown-menu-right">
+                <a class="dropdown-item" href="@Exportar("pedidos")"><i class="fa-solid fa-clipboard-list"></i> Pedidos (uno por fila)</a>
+                <a class="dropdown-item" href="@Exportar("detalle")"><i class="fa-solid fa-list"></i> Pedidos con sus artículos</a>
+                <a class="dropdown-item" href="@Exportar("articulos")"><i class="fa-solid fa-boxes-stacked"></i> Artículos a preparar (consolidado)</a>
+                <a class="dropdown-item" href="@Exportar("escuelas")"><i class="fa-solid fa-school"></i> Resumen por escuela</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form method="get" class="card-x mb-3">
+    <div class="card-x-body">
+        <div class="form-row align-items-end">
+            <div class="form-group col-6 col-md-3 mb-2">
+                <label for="Desde">Desde</label>
+                <input type="date" class="form-control" id="Desde" name="Desde" value="@Model.Desde?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="form-group col-6 col-md-3 mb-2">
+                <label for="Hasta">Hasta</label>
+                <input type="date" class="form-control" id="Hasta" name="Hasta" value="@Model.Hasta?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="form-group col-12 col-md-3 mb-2">
+                <label for="Docente">Docente</label>
+                <select class="custom-select" id="Docente" name="Docente">
+                    <option value="">Todos</option>
+                    @foreach (var d in Model.ListaDocentes)
+                    {
+                        <option value="@d.Id" selected="@(Model.Docente == d.Id)">@d.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group col-12 col-md-3 mb-2 d-flex" style="gap:.5rem">
+                <button type="submit" class="btn btn-brand flex-fill"><i class="fa-solid fa-filter mr-1"></i>Aplicar</button>
+                @if (hayFiltro)
+                {
+                    <a asp-page="/Reportes/Index" class="btn btn-light-x">Limpiar</a>
+                }
+            </div>
+        </div>
+        <div class="d-flex flex-wrap mt-1" style="gap:.4rem">
+            @{
+                var hoy = DateTime.Today;
+                (string, DateTime, DateTime)[] rapidos = {
+                    ("Este mes", new DateTime(hoy.Year, hoy.Month, 1), hoy),
+                    ("Mes pasado", new DateTime(hoy.Year, hoy.Month, 1).AddMonths(-1), new DateTime(hoy.Year, hoy.Month, 1).AddDays(-1)),
+                    ("Últimos 3 meses", hoy.AddMonths(-3), hoy),
+                    ("Este año", new DateTime(hoy.Year, 1, 1), hoy),
+                    ("Año pasado", new DateTime(hoy.Year - 1, 1, 1), new DateTime(hoy.Year - 1, 12, 31)),
+                };
+            }
+            @foreach (var (t, d, h) in rapidos)
+            {
+                var activo = Model.Desde == d && Model.Hasta == h;
+                <a class="chip no-img @(activo ? "active" : "")" asp-page="/Reportes/Index" asp-route-Desde="@d.ToString("yyyy-MM-dd")" asp-route-Hasta="@h.ToString("yyyy-MM-dd")" asp-route-Docente="@Model.Docente">@t</a>
+            }
+        </div>
+    </div>
+</form>
+
+<div class="row">
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div class="min-w-0"><div class="lbl">Pedidos</div><div class="val">@N(Model.CantPedidos)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-sack-dollar"></i></div><div class="min-w-0"><div class="lbl">Importe total</div><div class="val">@M(Model.Importe)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-children"></i></div><div class="min-w-0"><div class="lbl">Alumnos</div><div class="val">@N(Model.Alumnos)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-violet"><i class="fa-solid fa-pencil"></i></div><div class="min-w-0"><div class="lbl">Útiles pedidos</div><div class="val">@N(Model.Unidades)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-calculator"></i></div><div class="min-w-0"><div class="lbl">Promedio por alumno</div><div class="val">@M(Model.PorAlumno)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-receipt"></i></div><div class="min-w-0"><div class="lbl">Promedio por pedido</div><div class="val">@M(Model.PorPedido)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-school"></i></div><div class="min-w-0"><div class="lbl">Escuelas</div><div class="val">@N(Model.CantEscuelas)</div></div></div></div>
+    <div class="col-6 col-xl-3 mb-3"><div class="stat"><div class="ico ico-violet"><i class="fa-solid fa-chalkboard-user"></i></div><div class="min-w-0"><div class="lbl">Docentes con pedidos</div><div class="val">@N(Model.CantDocentes)</div></div></div></div>
+</div>
+
+<div class="card-x mb-3">
+    <div class="card-x-head">
+        <h2>Importe por mes</h2>
+        <span class="small text-muted">Pasá el mouse (o tocá) una barra para ver el detalle</span>
+    </div>
+    <div class="card-x-body">
+        @if (Model.Meses.All(m => m.Pedidos == 0))
+        {
+            <div class="text-muted small">No hay pedidos en este período.</div>
+        }
+        else
+        {
+            <div class="graf-meses" role="img" aria-label="Importe de pedidos por mes">
+                @foreach (var m in Model.Meses)
+                {
+                    var alto = m.Importe <= 0 ? 0 : Math.Max(2, (double)(m.Importe / maxMes) * 100);
+                    <div class="graf-col" tabindex="0" data-tip="@($"{meses[m.Inicio.Month - 1]} {m.Inicio.Year}: {M(m.Importe)} · {m.Pedidos} {(m.Pedidos == 1 ? "pedido" : "pedidos")} · {m.Alumnos} alumnos")">
+                        <div class="graf-barra-wrap"><div class="graf-barra" style="height:@(alto.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+                        <div class="graf-lbl">@meses[m.Inicio.Month - 1]@(m.Inicio.Month == 1 || m == Model.Meses[0] ? $" {m.Inicio:yy}" : "")</div>
+                    </div>
+                }
+            </div>
+            <details class="mt-3">
+                <summary class="small fw-600">Ver como tabla</summary>
+                <table class="table-x mt-2">
+                    <thead><tr><th>Mes</th><th class="text-right">Pedidos</th><th class="text-right">Alumnos</th><th class="text-right">Importe</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in Model.Meses.Where(x => x.Pedidos > 0))
+                        {
+                            <tr><td>@meses[m.Inicio.Month - 1] @m.Inicio.Year</td><td class="text-right">@m.Pedidos</td><td class="text-right">@m.Alumnos</td><td class="text-right fw-600">@M(m.Importe)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+        }
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-7 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head">
+                <h2>Artículos más pedidos</h2>
+                <a href="@Exportar("articulos")" class="small fw-600"><i class="fa-solid fa-download mr-1"></i>Todos</a>
+            </div>
+            @if (Model.TopArticulos.Count == 0)
+            {
+                <div class="card-x-body text-muted small">Sin datos en este período.</div>
+            }
+            else
+            {
+                <table class="table-x table-cards">
+                    <thead><tr><th>Artículo</th><th style="width:34%">Unidades</th><th class="text-right">Importe</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.TopArticulos)
+                        {
+                            <tr>
+                                <td class="cell-main">
+                                    <div class="d-flex align-items-center" style="gap:.6rem">
+                                        <img class="thumb thumb-sm" src="@(string.IsNullOrWhiteSpace(a.Imagen) ? Url.Content("~/image/producto-sin-imagen.jpg") : a.Imagen)" data-fallback alt="" />
+                                        <div class="min-w-0"><div class="fw-600 text-truncate-2">@a.Descripcion</div><div class="small text-muted">@a.Codigo · en @a.Pedidos @(a.Pedidos == 1 ? "pedido" : "pedidos")</div></div>
+                                    </div>
+                                </td>
+                                <td data-label="Unidades">
+                                    <div class="rank-bar" title="@N(a.Unidades) unidades"><span style="width:@((a.Unidades * 100 / maxArt))%"></span><b>@N(a.Unidades)</b></div>
+                                </td>
+                                <td data-label="Importe" class="text-right fw-600">@M(a.Importe)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="col-xl-5 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2>Por categoría</h2></div>
+            @if (Model.Categorias.Count == 0)
+            {
+                <div class="card-x-body text-muted small">Sin datos en este período.</div>
+            }
+            else
+            {
+                <table class="table-x table-cards">
+                    <thead><tr><th>Categoría</th><th style="width:45%">Importe</th><th class="text-right">Unidades</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.Categorias)
+                        {
+                            <tr>
+                                <td class="cell-main fw-600">@(c.Nombre.Length > 1 ? c.Nombre[0] + c.Nombre[1..].ToLower() : c.Nombre)</td>
+                                <td data-label="Importe"><div class="rank-bar" title="@M(c.Importe)"><span style="width:@((int)(c.Importe * 100 / maxCat))%"></span><b>@M(c.Importe)</b></div></td>
+                                <td data-label="Unidades" class="text-right">@N(c.Unidades)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-6 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head">
+                <h2>Por escuela</h2>
+                <a href="@Exportar("escuelas")" class="small fw-600"><i class="fa-solid fa-download mr-1"></i>Descargar</a>
+            </div>
+            @if (Model.Escuelas.Count == 0)
+            {
+                <div class="card-x-body text-muted small">Sin datos en este período.</div>
+            }
+            else
+            {
+                <div class="tabla-scroll">
+                    <table class="table-x table-cards">
+                        <thead><tr><th>Escuela</th><th class="text-right">Pedidos</th><th class="text-right">Alumnos</th><th class="text-right">Importe</th></tr></thead>
+                        <tbody>
+                            @foreach (var e in Model.Escuelas)
+                            {
+                                <tr>
+                                    <td class="cell-main"><div class="fw-600">@e.Nombre</div><div class="small text-muted">Último: @e.Ultimo?.ToString("dd/MM/yyyy")</div></td>
+                                    <td data-label="Pedidos" class="text-right">@e.Pedidos</td>
+                                    <td data-label="Alumnos" class="text-right">@N(e.Alumnos)</td>
+                                    <td data-label="Importe" class="text-right fw-600">@M(e.Importe)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-6 mb-3">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2>Por docente</h2></div>
+            @if (Model.Docentes.Count == 0)
+            {
+                <div class="card-x-body text-muted small">Sin datos en este período.</div>
+            }
+            else
+            {
+                <div class="tabla-scroll">
+                    <table class="table-x table-cards">
+                        <thead><tr><th>Docente</th><th class="text-right">Pedidos</th><th class="text-right">Alumnos</th><th class="text-right">Importe</th></tr></thead>
+                        <tbody>
+                            @foreach (var e in Model.Docentes)
+                            {
+                                <tr>
+                                    <td class="cell-main"><div class="fw-600">@e.Nombre</div><div class="small text-muted">Último: @e.Ultimo?.ToString("dd/MM/yyyy")</div></td>
+                                    <td data-label="Pedidos" class="text-right">@e.Pedidos</td>
+                                    <td data-label="Alumnos" class="text-right">@N(e.Alumnos)</td>
+                                    <td data-label="Importe" class="text-right fw-600">@M(e.Importe)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card-x mb-3">
+    <div class="card-x-head"><h2>Estado del catálogo</h2><a asp-page="/Articulos/Index" class="small fw-600">Ir a artículos <i class="fa-solid fa-arrow-right ml-1"></i></a></div>
+    <div class="card-x-body">
+        <div class="row">
+            @{
+                (string, int, string, string)[] salud = {
+                    ("Artículos en total", Model.ArtTotal, "fa-boxes-stacked", "ico-brand"),
+                    ("Sin precio", Model.ArtSinPrecio, "fa-tag", Model.ArtSinPrecio > 0 ? "ico-warn" : "ico-ok"),
+                    ("Sin foto", Model.ArtSinFoto, "fa-image", Model.ArtSinFoto > 0 ? "ico-warn" : "ico-ok"),
+                    ("Sin categoría", Model.ArtSinCategoria, "fa-folder-open", Model.ArtSinCategoria > 0 ? "ico-warn" : "ico-ok"),
+                    ("Nunca pedidos", Model.ArtNuncaPedidos, "fa-box-open", "ico-info"),
+                    ("Usuarios activos", Model.UsuariosActivos, "fa-users", "ico-violet"),
+                };
+            }
+            @foreach (var (t, n, ico, cls) in salud)
+            {
+                <div class="col-6 col-md-4 col-xl-2 mb-2"><div class="stat stat-sm"><div class="ico @cls"><i class="fa-solid @ico"></i></div><div class="min-w-0"><div class="lbl">@t</div><div class="val">@N(n)</div></div></div></div>
+            }
+        </div>
+        <div class="small text-muted mt-1"><i class="fa-solid fa-circle-info mr-1"></i>Los artículos sin precio no aparecen para armar pedidos.</div>
+    </div>
+</div>
+</div>

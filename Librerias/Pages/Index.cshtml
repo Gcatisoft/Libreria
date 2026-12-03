@@ -53,6 +53,12 @@
                 <div><b>Actualizar precios</b><span>Cambiá precios, fotos y artículos del catálogo.</span></div>
             </a>
         </div>
+        <div class="col-md-6 col-xl-4 mb-3">
+            <a asp-page="/Reportes/Index" class="quick-action">
+                <div class="ico ico-violet"><i class="fa-solid fa-chart-column"></i></div>
+                <div><b>Ver reportes</b><span>Estadísticas, artículos a preparar y descargas para Excel.</span></div>
+            </a>
+        </div>
     }
     else
     {
@@ -84,7 +90,7 @@
             else
             {
                 <table class="table-x table-cards">
-                    <thead><tr><th>Lista</th><th>Fecha</th><th class="text-right">Alumnos</th></tr></thead>
+                    <thead><tr><th>Lista</th><th>Fecha</th><th class="text-right">Alumnos</th>@if (Model.EsAdmin) {<th class="text-right">Importe</th>}</tr></thead>
                     <tbody>
                         @foreach (var p in Model.Recientes)
                         {
@@ -95,6 +101,10 @@
                                 </td>
                                 <td data-label="Fecha">@p.Fecha.ToString("dd/MM/yyyy")</td>
                                 <td data-label="Alumnos" class="text-right">@p.CantidadAlumnos</td>
+                                @if (Model.EsAdmin)
+                                {
+                                    <td data-label="Importe" class="text-right fw-700">@p.ImporteTotal.ToString("C2", ar)</td>
+                                }
                             </tr>
                         }
                     </tbody>

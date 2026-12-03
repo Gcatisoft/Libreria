@@ -29,6 +29,7 @@
                     <div class="nav-section">Administración</div>
                     <a class="side-link @(Activo("/articulos") ? "active" : "")" asp-page="/Articulos/Index"><i class="fa-solid fa-boxes-stacked"></i> Artículos y precios</a>
                     <a class="side-link @(Activo("/usuarios") ? "active" : "")" asp-page="/Usuarios/Index"><i class="fa-solid fa-users"></i> Usuarios</a>
+                    <a class="side-link @(Activo("/reportes") ? "active" : "")" asp-page="/Reportes/Index"><i class="fa-solid fa-chart-column"></i> Reportes</a>
                 }
                 <div class="nav-section">Mi cuenta</div>
                 <a class="side-link" href="#" data-toggle="modal" data-target="#modalClave"><i class="fa-solid fa-key"></i> Cambiar clave</a>

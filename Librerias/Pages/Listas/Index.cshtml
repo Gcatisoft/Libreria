@@ -34,8 +34,12 @@
 else
 {
     <div class="row mb-3">
-        <div class="col-6 mb-2"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div><div class="lbl">Pedidos</div><div class="val">@Model.Pedidos.Count</div></div></div></div>
-        <div class="col-6 mb-2"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-children"></i></div><div><div class="lbl">Alumnos</div><div class="val">@alumnos.ToString("N0", ar)</div></div></div></div>
+        <div class="col-6 @(Model.EsAdmin ? "col-lg-4" : "") mb-2"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div><div class="lbl">Pedidos</div><div class="val">@Model.Pedidos.Count</div></div></div></div>
+        <div class="col-6 @(Model.EsAdmin ? "col-lg-4" : "") mb-2"><div class="stat"><div class="ico ico-info"><i class="fa-solid fa-children"></i></div><div><div class="lbl">Alumnos</div><div class="val">@alumnos.ToString("N0", ar)</div></div></div></div>
+        @if (Model.EsAdmin)
+        {
+            <div class="col-12 col-lg-4 mb-2"><div class="stat"><div class="ico ico-ok"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="lbl">Importe total</div><div class="val">@Model.Pedidos.Sum(p => p.ImporteTotal).ToString("C2", ar)</div></div></div></div>
+        }
     </div>
 
     <div class="card-x">
@@ -65,6 +69,10 @@ else
                         <th>Docente</th>
                     }
                     <th class="text-right">Alumnos</th>
+                    @if (Model.EsAdmin)
+                    {
+                        <th class="text-right">Importe</th>
+                    }
                     <th class="text-right">Acciones</th>
                 </tr>
             </thead>
@@ -92,6 +100,10 @@ else
                             <td data-label="Docente">@(string.IsNullOrEmpty(docente) ? "—" : docente)</td>
                         }
                         <td data-label="Alumnos" class="text-right">@p.CantidadAlumnos</td>
+                        @if (Model.EsAdmin)
+                        {
+                            <td data-label="Importe" class="text-right fw-700">@p.ImporteTotal.ToString("C2", ar)</td>
+                        }
                         <td class="actions">
                             <button class="btn-action" data-ver="@p.Id" title="Ver detalle"><i class="fa-regular fa-eye"></i></button>
                             <button class="btn-action" data-pdf="@p.Id" data-alumnos="@p.CantidadAlumnos" data-nenes="@p.CantidadNenes" data-nombre="@p.NombreLista" title="PDF"><i class="fa-solid fa-file-pdf" style="color:#dc2626"></i></button>
@@ -150,6 +162,7 @@ else
     <script src="~/js/pedido.js" asp-append-version="true"></script>
     <script src="~/js/pdf-fondos.js" asp-append-version="true"></script>
     <script>
+        const VER_IMPORTES = @(Model.EsAdmin ? "true" : "false");   // las docentes no ven precios
         (function () {
             // Si quedó un borrador de un pedido anterior ya guardado, se limpia.
             ["pedidoProductos", "pedidoNombreLista", "pedidoAlumnos", "pedidoMaestra", "cantidadAlumnos"].forEach(k => localStorage.removeItem(k));
@@ -218,6 +231,7 @@ else
                             <div><small>Salita</small><b>${e(d.nombreSalita || "—")}</b></div>
                             <div><small>Alumnos</small><b>${d.cantidadAlumnos}</b></div>
                             <div><small>Útiles en total</small><b>${unidades}</b></div>
+                            ${VER_IMPORTES ? `<div><small>Importe</small><b>${App.money(d.importeTotal)}</b></div>` : ""}
                         </div>
                         ${d.observaciones ? `<div class="alert-x info mb-3"><i class="fa-regular fa-note-sticky"></i><div>${e(d.observaciones)}</div></div>` : ""}
                         <ul class="nav nav-tabs-x" role="tablist">
@@ -227,7 +241,7 @@ else
                         <div class="tab-content">
                             <div class="tab-pane fade show active" id="tabArticulos" role="tabpanel">
                                 <table class="table-x table-cards">
-                                    <thead><tr><th>Artículo</th><th class="text-right">Cantidad</th></tr></thead>
+                                    <thead><tr><th>Artículo</th><th class="text-right">Cantidad</th>${VER_IMPORTES ? '<th class="text-right">Precio</th><th class="text-right">Subtotal</th>' : ""}</tr></thead>
                                     <tbody>${d.detalles.map(x => `
                                         <tr>
                                             <td class="cell-main"><div class="d-flex align-items-center" style="gap:.7rem">
@@ -235,6 +249,7 @@ else
                                                 <div class="min-w-0"><div class="fw-600">${e(x.nombreArticulo)}</div><div class="small text-muted">Cód. ${e(x.codigoArticulo)}</div></div>
                                             </div></td>
                                             <td data-label="Cantidad" class="text-right fw-700">${x.cantidad}</td>
+                                            ${VER_IMPORTES ? `<td data-label="Precio" class="text-right">${App.money(x.precio)}</td><td data-label="Subtotal" class="text-right fw-700">${App.money(x.subtotal)}</td>` : ""}
                                         </tr>`).join("")}
                                     </tbody>
                                 </table>
@@ -242,11 +257,12 @@ else
                             <div class="tab-pane fade" id="tabAlumnos" role="tabpanel">
                                 <p class="small text-muted">Los artículos se reparten en partes iguales entre los alumnos; lo que sobra se asigna de la forma más pareja posible.</p>
                                 <table class="table-x table-cards">
-                                    <thead><tr><th>Alumno</th><th class="text-right">Útiles</th><th class="text-right">Hoja</th></tr></thead>
+                                    <thead><tr><th>Alumno</th><th class="text-right">Útiles</th>${VER_IMPORTES ? '<th class="text-right">Monto</th>' : ""}<th class="text-right">Hoja</th></tr></thead>
                                     <tbody>${d.alumnos.map(a => `
                                         <tr>
                                             <td class="cell-main fw-600">${grupoAlumno(d, a.numero) === "e" ? '<span class="badge-x badge-info mr-1">Nene</span>' : '<span class="badge-x mr-1" style="background:#fdf2f8;color:#db2777">Nena</span>'} Alumno ${a.numero}</td>
-                                            <td data-label="Artículos" class="text-right">${a.articulos}</td>
+                                            <td data-label="Útiles" class="text-right">${a.articulos}</td>
+                                            ${VER_IMPORTES ? `<td data-label="Monto" class="text-right fw-700">${App.money(a.monto)}</td>` : ""}
                                             <td class="actions"><a class="btn btn-sm btn-light-x" target="_blank" href="${PdfFondos.urlAlumno(d.id, a.numero, d.cantidadAlumnos, d.cantidadNenes)}"><i class="fa-solid fa-file-pdf mr-1" style="color:#dc2626"></i> PDF</a></td>
                                         </tr>`).join("")}
                                     </tbody>
