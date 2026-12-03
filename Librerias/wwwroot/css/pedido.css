@@ -45,12 +45,6 @@ html.txt-lg .catalog-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
 .badge-num { min-width: 20px; height: 20px; border-radius: 999px; background: var(--brand); color: #fff; font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 .35rem; }
 .btn-tool .badge-num { position: absolute; top: -6px; right: -6px; }
 
-.chips-wrap { position: relative; }
-.chips-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: .25rem; width: 28px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); pointer-events: none; }
-.chips-cat { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding-right: 24px; }
-.chips-cat .chip { scroll-snap-align: start; min-height: 44px; padding: .3rem .9rem .3rem .3rem; }
-.chips-cat .chip img { width: 34px; height: 34px; }
-.chips-cat .chip.no-img { padding-left: .95rem; }
 
 .results-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; flex-wrap: wrap; }
 .results-bar .tools { display: flex; align-items: center; gap: .4rem; }
@@ -211,3 +205,67 @@ html.txt-lg .catalog-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
 .segmented button[data-hoja-g="e"].active { background: #2563eb; color: #fff; }
 .segmented button[data-hoja-g="a"].active { background: #db2777; color: #fff; }
 @media (max-width: 575.98px) { .btn-lg-mobile { flex: 1; min-height: 48px; } }
+
+/* ---------- Categorías: paleta de acuarela (todas a la vista, sin barra) ---------- */
+.paleta {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: .3rem;
+    padding: .55rem; border-radius: 22px; border: 1px solid var(--line);
+    background: radial-gradient(120% 140% at 0% 0%, #fffdf8 0%, #f8f5ee 100%);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(15, 23, 42, .04);
+}
+.pintura {
+    --c: #64748b;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .25rem;
+    padding: .5rem .2rem .45rem; border-radius: 16px; border: 2px solid transparent; background: transparent;
+    color: var(--ink-2); cursor: pointer; transition: background .15s, border-color .15s, transform .15s; min-width: 0;
+}
+.pintura:hover { background: color-mix(in srgb, var(--c) 9%, transparent); }
+.pintura:hover .gota { transform: scale(1.06) rotate(-3deg); }
+.pintura:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+.pintura .gota {
+    position: relative; width: 58px; height: 58px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 56% 44% 52% 48% / 46% 55% 45% 54%;
+    background:
+        radial-gradient(circle at 28% 26%, rgba(255, 255, 255, .75) 0 10%, transparent 34%),
+        radial-gradient(circle at 72% 74%, color-mix(in srgb, var(--c) 92%, #000) 0 18%, transparent 58%),
+        radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c) 78%, #fff) 0 55%, color-mix(in srgb, var(--c) 45%, #fff) 100%);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent), 0 3px 8px color-mix(in srgb, var(--c) 30%, transparent);
+    color: #fff; font-size: 1.3rem; transition: transform .2s;
+}
+.pintura:nth-child(3n+2) .gota { border-radius: 48% 52% 45% 55% / 55% 46% 54% 45%; }
+.pintura:nth-child(3n) .gota { border-radius: 52% 48% 58% 42% / 50% 42% 58% 50%; }
+.pintura .gota img {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fff;
+    border: 2px solid rgba(255, 255, 255, .9);
+}
+.pintura.todas .gota {
+    background: conic-gradient(from 20deg, #ef4444, #f59e0b, #eab308, #10b981, #14b8a6, #3b82f6, #6366f1, #8b5cf6, #ec4899, #ef4444);
+    box-shadow: 0 0 0 4px rgba(100, 116, 139, .14), 0 3px 8px rgba(100, 116, 139, .25);
+}
+.pintura.todas .gota i { width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #475569; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; }
+.pintura .nombre {
+    font-size: .74rem; font-weight: 600; line-height: 1.15; text-align: center;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+}
+.pintura .count { font-size: .68rem; color: var(--muted); font-weight: 500; line-height: 1; }
+.pintura.active { background: color-mix(in srgb, var(--c) 13%, #fff); border-color: var(--c); }
+.pintura.active .nombre { color: color-mix(in srgb, var(--c) 75%, #000); font-weight: 700; }
+.pintura.active .gota::after {
+    content: "\2713"; font-family: inherit; font-weight: 800; font-size: .7rem; z-index: 1;
+    position: absolute; top: -3px; right: -3px; width: 19px; height: 19px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; background: var(--c); color: #fff; border: 2px solid #fff;
+}
+html.txt-lg .pintura .nombre { font-size: .86rem; }
+@media (max-width: 575.98px) {
+    .paleta { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: .15rem; padding: .4rem; border-radius: 18px; }
+    .pintura { padding: .4rem .1rem .35rem; }
+    .pintura .gota { width: 46px; height: 46px; font-size: 1.05rem; }
+    .pintura .gota img { width: 32px; height: 32px; }
+    .pintura.todas .gota i { width: 30px; height: 30px; font-size: .9rem; }
+    .pintura .nombre { font-size: .66rem; }
+    .pintura .count { font-size: .62rem; }
+}
+.paleta-wrap { padding: .75rem .75rem 0; }
+@media (min-width: 576px) { .paleta-wrap { padding: 1rem 1.25rem 0; } }
+.paleta-titulo { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: .45rem; }

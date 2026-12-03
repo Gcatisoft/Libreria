@@ -53,7 +53,10 @@
                         <span class="badge-num d-none" id="filtrosCount"></span>
                     </button>
                 </div>
-                <div class="chips-wrap"><div class="chips chips-cat" id="categorias" role="group" aria-label="Categorías"></div></div>
+            </div>
+            <div class="paleta-wrap">
+                <div class="paleta-titulo"><i class="fa-solid fa-palette mr-1"></i>Categorías</div>
+                <div class="paleta" id="categorias" role="group" aria-label="Categorías"></div>
             </div>
             <div class="card-x-body pt-3">
                 <div class="results-bar">
@@ -271,6 +274,12 @@
                 "PINTURAS": "image/pinturas.png",
                 "VARIOS": "image/varios.png"
             };
+            // Un color de acuarela por categoría (las que no estén acá toman uno de la lista de respaldo).
+            const COLOR_CAT = {
+                "ADHESIVOS": "#f59e0b", "CUADERNOS Y BLOCKS": "#3b82f6", "DIDACTICOS": "#10b981", "ESCRITURA": "#6366f1",
+                "MASAS Y PLASTILINAS": "#ec4899", "PAPELERIA Y MANUALIDADES": "#8b5cf6", "PINTURAS": "#ef4444", "VARIOS": "#14b8a6"
+            };
+            const COLORES_EXTRA = ["#f97316", "#0ea5e9", "#84cc16", "#d946ef", "#eab308", "#06b6d4"];
             const ORDENES = { nombre: "Nombre (A → Z)", nombreDesc: "Nombre (Z → A)", precio: "Precio: menor primero", precioDesc: "Precio: mayor primero" };
             const e = App.escape;
             const SIN_IMG = Pedido.SIN_IMG;
@@ -428,12 +437,14 @@
                 const cuenta = {};
                 ARTICULOS.forEach(a => cuenta[a.cat] = (cuenta[a.cat] || 0) + 1);
                 const cats = Object.keys(cuenta).sort((a, b) => a.localeCompare(b));
-                const chip = (valor, texto, n, img) => `<button type="button" class="chip ${img ? "" : "no-img"} ${f.cat === valor ? "active" : ""}" data-cat="${e(valor)}" aria-pressed="${f.cat === valor}">
-                    ${img ? `<img src="${App.url(img)}" alt="">` : ""}${e(texto)} <span class="count">${n}</span></button>`;
+                let extra = 0;
+                const pintura = (valor, texto, n, img, color) => `<button type="button" class="pintura ${valor === "" ? "todas" : ""} ${f.cat === valor ? "active" : ""}"
+                        data-cat="${e(valor)}" aria-pressed="${f.cat === valor}" style="--c:${color}" title="${e(texto)} (${n})">
+                    <span class="gota">${img ? `<img src="${App.url(img)}" alt="">` : `<i class="fa-solid ${valor === "" ? "fa-palette" : "fa-shapes"}"></i>`}</span>
+                    <span class="nombre">${e(texto)}</span><span class="count">${n}</span></button>`;
                 document.getElementById("categorias").innerHTML =
-                    chip("", "Todas", ARTICULOS.length, null) + cats.map(c => chip(c, nombreCat(c), cuenta[c], IMG_CAT[c])).join("");
-                const activo = document.querySelector("#categorias .chip.active");
-                if (activo) activo.scrollIntoView({ block: "nearest", inline: "center" });
+                    pintura("", "Todas", ARTICULOS.length, null, "#64748b") +
+                    cats.map(c => pintura(c, nombreCat(c), cuenta[c], IMG_CAT[c], COLOR_CAT[c] || COLORES_EXTRA[extra++ % COLORES_EXTRA.length])).join("");
                 return { cuenta, cats };
             }
 
