@@ -33,6 +33,9 @@ namespace Librerias.Models
         /// <summary>Cuantos alumnos son nenes (el resto, nenas). Define los fondos del PDF.</summary>
         public int? CantidadNenes { get; set; }
 
+        /// <summary>URL publica del logo de la escuela (Supabase Storage). Va en las hojas del PDF.</summary>
+        public string LogoEscuela { get; set; }
+
         public List<PedidoDetalle> Detalles { get; set; } = new();
     }
 }

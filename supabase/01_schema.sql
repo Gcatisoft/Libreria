@@ -88,3 +88,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_email ON "Usuarios"(lower("Email")
 
 -- PDF con fondos: cuantos alumnos del pedido son nenes (el resto, nenas).
 ALTER TABLE "Pedido" ADD COLUMN IF NOT EXISTS "CantidadNenes" integer;
+
+-- Logo de la escuela (URL publica en Storage, carpeta escuelas/ del bucket "articulos").
+ALTER TABLE "Pedido" ADD COLUMN IF NOT EXISTS "LogoEscuela" text;

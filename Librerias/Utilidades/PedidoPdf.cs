@@ -29,6 +29,9 @@ namespace Librerias.Utilidades
         /// </summary>
         public string Hojas { get; set; }
 
+        /// <summary>Imagen del logo de la escuela (si no hay, va el de la libreria).</summary>
+        public byte[] LogoEscuela { get; set; }
+
         /// <summary>Interpreta <see cref="Hojas"/>: alumno (1..n) -> (es nene, fondo 1..5).</summary>
         public Dictionary<int, (bool EsNene, int Fondo)> HojasElegidas()
         {
@@ -45,10 +48,12 @@ namespace Librerias.Utilidades
         }
     }
 
-    /// <summary>Genera el PDF del pedido: resumen + una hoja por alumno con fondo de nene o nena.</summary>
+    /// <summary>
+    /// Genera el PDF del pedido: resumen + una hoja por alumno con fondo de nene o nena.
+    /// Es la lista que la docente entrega a las familias: solo cantidades y articulos, sin precios.
+    /// </summary>
     public static class PedidoPdf
     {
-        private static readonly CultureInfo Ar = new("es-AR");
         private static readonly ConcurrentDictionary<string, string> cacheSvg = new();
         private static byte[] logo;
 
@@ -66,20 +71,18 @@ namespace Librerias.Utilidades
             ["nena-5"] = ("Princesa", "#c026d3"),
         };
 
-        private record Linea(string Codigo, string Descripcion, int Cantidad, decimal Precio)
-        {
-            public decimal Subtotal => Cantidad * Precio;
-        }
+        private record Linea(string Codigo, string Descripcion, int Cantidad);
 
         private record Hoja(int Numero, bool EsNene, string Fondo, List<Linea> Lineas)
         {
-            public decimal Total => Lineas.Sum(l => l.Subtotal);
+            public int Unidades => Lineas.Sum(l => l.Cantidad);
         }
+
+        /// <summary>Logo que va en el encabezado: el de la escuela, o el de la libreria (redondo) si no hay.</summary>
+        private record Logo(Image Imagen, bool EsEscuela);
 
         /// <summary>Nene o nena para el alumno n (1..total).</summary>
         public static bool EsNene(int n, int? nenes) => nenes.HasValue ? n <= nenes.Value : n % 2 == 1;
-
-        private static string M(decimal v) => v.ToString("C2", Ar);
 
         public static async Task<(byte[] Pdf, string Archivo)> GenerarAsync(LibreriasContext ctx, Pedido p, OpcionesPdf op, string webRoot)
         {
@@ -91,6 +94,13 @@ namespace Librerias.Utilidades
         public static async Task<(IDocument Documento, string Archivo)> ArmarAsync(LibreriasContext ctx, Pedido p, OpcionesPdf op, string webRoot)
         {
             logo ??= File.ReadAllBytes(Path.Combine(webRoot, "image", "logo-delnorte.webp"));
+            Logo encabezado = null;
+            if (op.LogoEscuela is { Length: > 0 })
+            {
+                try { encabezado = new Logo(Image.FromBinaryData(op.LogoEscuela), true); }
+                catch (Exception) { encabezado = null; }   // imagen ilegible: se usa el de la libreria
+            }
+            encabezado ??= new Logo(Image.FromBinaryData(logo), false);
             string Svg(string clave) => cacheSvg.GetOrAdd(clave, k => File.ReadAllText(Path.Combine(webRoot, "fondos", k + ".svg")));
 
             var docente = p.Usuarios == null ? "" : $"{p.Usuarios.Nombre} {p.Usuarios.Apellido}".Trim();
@@ -106,7 +116,7 @@ namespace Librerias.Utilidades
             string Nombre(string c) => nombres.TryGetValue(c, out var n) ? n : c;
 
             var detalle = (await ctx.PedidoDetalles.Where(d => d.IdPedido == p.Id).ToListAsync())
-                .Select(d => new Linea(d.CodigoArticulo, Nombre(d.CodigoArticulo), d.Cantidad, d.Precio))
+                .Select(d => new Linea(d.CodigoArticulo, Nombre(d.CodigoArticulo), d.Cantidad))
                 .OrderBy(l => l.Descripcion).ToList();
 
             var q = ctx.PedidoAlumnos.Where(a => a.IdPedido == p.Id);
@@ -132,7 +142,7 @@ namespace Librerias.Utilidades
                     int fijo = nene ? op.FondoNene : op.FondoNena;
                     indice = fijo is >= 1 and <= 5 ? fijo : posicion % 5 + 1;
                 }
-                var lineas = g.Select(a => new Linea(a.CodigoArticulo, Nombre(a.CodigoArticulo), a.Cantidad, a.Precio))
+                var lineas = g.Select(a => new Linea(a.CodigoArticulo, Nombre(a.CodigoArticulo), a.Cantidad))
                               .OrderBy(l => l.Descripcion).ToList();
                 hojas.Add(new Hoja(g.Key, nene, (nene ? "nene-" : "nena-") + indice, lineas));
             }
@@ -144,10 +154,10 @@ namespace Librerias.Utilidades
             var doc = Document.Create(container =>
             {
                 if (op.Resumen && !op.Alumno.HasValue)
-                    container.Page(page => PaginaResumen(page, p, docente, detalle, hojas, nenes));
+                    container.Page(page => PaginaResumen(page, p, docente, detalle, hojas, nenes, encabezado));
 
                 foreach (var h in hojas)
-                    container.Page(page => PaginaAlumno(page, p, docente, h, Svg(h.Fondo), Fondos[h.Fondo].Color));
+                    container.Page(page => PaginaAlumno(page, p, docente, h, Svg(h.Fondo), Fondos[h.Fondo].Color, encabezado));
             });
             doc.WithMetadata(new DocumentMetadata { Title = p.NombreLista, Author = "Del Norte - Librerías y Jugueterías", Creator = "Listas escolares" });
 
@@ -160,7 +170,18 @@ namespace Librerias.Utilidades
         }
 
         // ---------------- Hoja de cada alumno ----------------
-        private static void PaginaAlumno(PageDescriptor page, Pedido p, string docente, Hoja h, string svg, string color)
+        /// <summary>Dibuja el logo en un cuadrado del tamano dado: el de la escuela sobre una placa blanca, el de la libreria redondo.</summary>
+        private static void DibujarLogo(IContainer c, Logo l, float mm)
+        {
+            if (l.EsEscuela)
+                c.Width(mm, Unit.Millimetre).Height(mm, Unit.Millimetre).Background(Colors.White).CornerRadius(10)
+                 .Border(0.5f).BorderColor("#e5e7eb").Padding(1.5f, Unit.Millimetre)
+                 .AlignCenter().AlignMiddle().Image(l.Imagen).FitArea();
+            else
+                c.Width(mm, Unit.Millimetre).Height(mm, Unit.Millimetre).CornerRadius(mm / 2, Unit.Millimetre).Image(l.Imagen).FitArea();
+        }
+
+        private static void PaginaAlumno(PageDescriptor page, Pedido p, string docente, Hoja h, string svg, string color, Logo logoEnc)
         {
             page.Size(PageSizes.A4);
             page.Margin(0);
@@ -172,8 +193,7 @@ namespace Librerias.Utilidades
                 // Encabezado (dentro de la onda de color del fondo)
                 col.Item().Height(38, Unit.Millimetre).PaddingBottom(5, Unit.Millimetre).Row(row =>
                 {
-                    row.ConstantItem(30, Unit.Millimetre).AlignMiddle().Width(30, Unit.Millimetre).Height(30, Unit.Millimetre)
-                        .CornerRadius(15, Unit.Millimetre).Image(logo).FitArea();
+                    row.ConstantItem(31, Unit.Millimetre).AlignMiddle().Element(c => DibujarLogo(c, logoEnc, 31));
                     row.RelativeItem().PaddingLeft(4, Unit.Millimetre).AlignMiddle().Column(c =>
                     {
                         c.Item().Text("Mi lista de útiles").FontSize(24).Bold().FontColor(color);
@@ -210,11 +230,9 @@ namespace Librerias.Utilidades
                 {
                     table.ColumnsDefinition(c =>
                     {
-                        c.ConstantColumn(22);
-                        c.ConstantColumn(34);
+                        c.ConstantColumn(24);
+                        c.ConstantColumn(46);
                         c.RelativeColumn();
-                        c.ConstantColumn(62);
-                        c.ConstantColumn(66);
                     });
                     table.Header(hd =>
                     {
@@ -222,28 +240,23 @@ namespace Librerias.Utilidades
                         hd.Cell().Element(Celda).Text("");
                         hd.Cell().Element(Celda).AlignCenter().Text("CANT.").FontSize(8).Bold().FontColor(Colors.White);
                         hd.Cell().Element(Celda).Text("ARTÍCULO").FontSize(8).Bold().FontColor(Colors.White);
-                        hd.Cell().Element(Celda).AlignRight().Text("PRECIO").FontSize(8).Bold().FontColor(Colors.White);
-                        hd.Cell().Element(Celda).AlignRight().Text("SUBTOTAL").FontSize(8).Bold().FontColor(Colors.White);
                     });
                     int i = 0;
                     foreach (var l in h.Lineas)
                     {
                         var fondo = i++ % 2 == 0 ? "#ffffff" : "#f6f7f9";
-                        IContainer Celda(IContainer c) => c.Background(fondo).BorderBottom(0.5f).BorderColor("#e5e7eb").PaddingVertical(4).PaddingHorizontal(4);
-                        table.Cell().Element(Celda).AlignMiddle().AlignCenter().Width(9).Height(9).Border(1).BorderColor("#9ca3af");
-                        table.Cell().Element(Celda).AlignCenter().Text(l.Cantidad.ToString()).Bold();
-                        table.Cell().Element(Celda).Text(l.Descripcion);
-                        table.Cell().Element(Celda).AlignRight().Text(M(l.Precio)).FontColor("#4b5563");
-                        table.Cell().Element(Celda).AlignRight().Text(M(l.Subtotal)).SemiBold();
+                        IContainer Celda(IContainer c) => c.Background(fondo).BorderBottom(0.5f).BorderColor("#e5e7eb").PaddingVertical(5).PaddingHorizontal(4);
+                        table.Cell().Element(Celda).AlignMiddle().AlignCenter().Width(10).Height(10).Border(1).BorderColor("#9ca3af");
+                        table.Cell().Element(Celda).AlignMiddle().AlignCenter().Text(l.Cantidad.ToString()).FontSize(11).Bold().FontColor(color);
+                        table.Cell().Element(Celda).AlignMiddle().Text(l.Descripcion).FontSize(10.5f);
                     }
                 });
 
-                col.Item().PaddingTop(5, Unit.Millimetre).AlignRight().Background(color).CornerRadius(8)
-                    .PaddingVertical(6).PaddingHorizontal(12).Row(row =>
-                    {
-                        row.AutoItem().AlignMiddle().PaddingRight(10).Text("TOTAL A ABONAR").FontSize(9).Bold().FontColor(Colors.White);
-                        row.AutoItem().AlignMiddle().Text(M(h.Total)).FontSize(16).Bold().FontColor(Colors.White);
-                    });
+                col.Item().PaddingTop(4, Unit.Millimetre).AlignRight().Text(t =>
+                {
+                    t.Span("Total de útiles: ").FontSize(9).FontColor("#6b7280");
+                    t.Span(h.Unidades.ToString()).FontSize(9).Bold().FontColor(color);
+                });
             });
 
             page.Footer().PaddingBottom(21, Unit.Millimetre).PaddingHorizontal(30, Unit.Millimetre).AlignCenter().Column(c =>
@@ -258,7 +271,7 @@ namespace Librerias.Utilidades
         }
 
         // ---------------- Resumen general (para la docente y la librería) ----------------
-        private static void PaginaResumen(PageDescriptor page, Pedido p, string docente, List<Linea> detalle, List<Hoja> hojas, int? nenes)
+        private static void PaginaResumen(PageDescriptor page, Pedido p, string docente, List<Linea> detalle, List<Hoja> hojas, int? nenes, Logo logoEnc)
         {
             const string naranja = "#f08a24";
             page.Size(PageSizes.A4);
@@ -267,11 +280,10 @@ namespace Librerias.Utilidades
 
             page.Header().PaddingBottom(4, Unit.Millimetre).Row(row =>
             {
-                row.ConstantItem(24, Unit.Millimetre).Width(24, Unit.Millimetre).Height(24, Unit.Millimetre)
-                    .CornerRadius(12, Unit.Millimetre).Image(logo).FitArea();
+                row.ConstantItem(24, Unit.Millimetre).Element(c => DibujarLogo(c, logoEnc, 24));
                 row.RelativeItem().PaddingLeft(4, Unit.Millimetre).AlignMiddle().Column(c =>
                 {
-                    c.Item().Text("Resumen del pedido").FontSize(20).Bold();
+                    c.Item().Text("Lista de útiles").FontSize(20).Bold();
                     c.Item().Text(p.NombreLista).FontSize(11).SemiBold().FontColor(naranja);
                 });
                 row.ConstantItem(40, Unit.Millimetre).AlignMiddle().AlignRight().Column(c =>
@@ -297,7 +309,7 @@ namespace Librerias.Utilidades
                     Dato("Docente", docente);
                     Dato("Alumnos", p.CantidadAlumnos.ToString());
                     Dato("Nenes / nenas", nenes.HasValue ? $"{nenes} nenes · {p.CantidadAlumnos - nenes} nenas" : "Sin indicar");
-                    Dato("Promedio por alumno", M(p.CantidadAlumnos > 0 ? p.ImporteTotal / p.CantidadAlumnos : 0));
+                    Dato("Útiles en total", detalle.Sum(l => l.Cantidad).ToString());
                 });
 
                 if (!string.IsNullOrWhiteSpace(p.Observaciones))
@@ -307,17 +319,15 @@ namespace Librerias.Utilidades
                         t.Span(p.Observaciones);
                     });
 
-                col.Item().PaddingBottom(2).Text("Artículos del pedido").FontSize(12).Bold();
+                col.Item().PaddingBottom(2).Text("Artículos de la lista").FontSize(12).Bold();
                 col.Item().Table(table =>
                 {
-                    table.ColumnsDefinition(c => { c.ConstantColumn(40); c.RelativeColumn(); c.ConstantColumn(70); c.ConstantColumn(75); });
+                    table.ColumnsDefinition(c => { c.ConstantColumn(46); c.RelativeColumn(); });
                     table.Header(hd =>
                     {
                         IContainer C(IContainer c) => c.Background("#1f2937").PaddingVertical(5).PaddingHorizontal(4);
                         hd.Cell().Element(C).AlignCenter().Text("CANT.").FontSize(8).Bold().FontColor(Colors.White);
                         hd.Cell().Element(C).Text("ARTÍCULO").FontSize(8).Bold().FontColor(Colors.White);
-                        hd.Cell().Element(C).AlignRight().Text("PRECIO").FontSize(8).Bold().FontColor(Colors.White);
-                        hd.Cell().Element(C).AlignRight().Text("SUBTOTAL").FontSize(8).Bold().FontColor(Colors.White);
                     });
                     int i = 0;
                     foreach (var l in detalle)
@@ -326,16 +336,12 @@ namespace Librerias.Utilidades
                         IContainer C(IContainer c) => c.Background(fondo).BorderBottom(0.5f).BorderColor("#e5e7eb").PaddingVertical(3.5f).PaddingHorizontal(4);
                         table.Cell().Element(C).AlignCenter().Text(l.Cantidad.ToString()).Bold();
                         table.Cell().Element(C).Text(t => { t.Span(l.Descripcion); t.Span($"  · {l.Codigo}").FontSize(7.5f).FontColor("#9ca3af"); });
-                        table.Cell().Element(C).AlignRight().Text(M(l.Precio));
-                        table.Cell().Element(C).AlignRight().Text(M(l.Subtotal)).SemiBold();
                     }
                 });
-                col.Item().PaddingTop(4).AlignRight().Background(naranja).CornerRadius(6).PaddingVertical(5).PaddingHorizontal(10)
-                    .Text($"TOTAL DEL PEDIDO   {M(detalle.Sum(l => l.Subtotal))}").FontSize(12).Bold().FontColor(Colors.White);
 
                 if (hojas.Count > 0)
                 {
-                    col.Item().PaddingTop(7, Unit.Millimetre).PaddingBottom(2).Text("Reparto por alumno").FontSize(12).Bold();
+                    col.Item().PaddingTop(7, Unit.Millimetre).PaddingBottom(2).Text("Útiles por alumno").FontSize(12).Bold();
                     col.Item().Table(table =>
                     {
                         table.ColumnsDefinition(c => { c.RelativeColumn(); c.RelativeColumn(); c.RelativeColumn(); c.RelativeColumn(); });
@@ -344,7 +350,7 @@ namespace Librerias.Utilidades
                                 .PaddingVertical(4).PaddingHorizontal(6).Row(r =>
                                 {
                                     r.RelativeItem().Text($"{(h.EsNene ? "Nene" : "Nena")} {h.Numero}").SemiBold();
-                                    r.AutoItem().Text(M(h.Total));
+                                    r.AutoItem().Text($"{h.Unidades} {(h.Unidades == 1 ? "útil" : "útiles")}");
                                 });
                     });
                 }

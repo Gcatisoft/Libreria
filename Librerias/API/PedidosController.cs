@@ -2,8 +2,10 @@ using Librerias.Models;
 using Librerias.Utilidades;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,11 +20,57 @@ namespace Librerias.API
     {
         private readonly LibreriasContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly IConfiguration _config;
 
-        public PedidosController(LibreriasContext context, IWebHostEnvironment env)
+        public PedidosController(LibreriasContext context, IWebHostEnvironment env, IConfiguration config)
         {
             _context = context;
             _env = env;
+            _config = config;
+        }
+
+        private static readonly string[] tiposLogo = { "image/png", "image/jpeg", "image/webp" };
+
+        /// <summary>Un logo valido es una URL de nuestro Storage dentro de la carpeta escuelas/.</summary>
+        private bool LogoValido(string url)
+        {
+            var prefijo = SupabaseStorage.UrlPublica(_config);
+            return prefijo != null && url.StartsWith(prefijo + "escuelas/", StringComparison.OrdinalIgnoreCase) && url.Length <= 500;
+        }
+
+        /// <summary>Sube el logo de la escuela y devuelve su URL publica.</summary>
+        [HttpPost("logo")]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public async Task<IActionResult> SubirLogo(IFormFile archivo)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return BadRequest(new { message = "Elegí una imagen." });
+            if (Array.IndexOf(tiposLogo, archivo.ContentType) < 0)
+                return BadRequest(new { message = "Formato no permitido. Usá JPG, PNG o WEBP." });
+            if (archivo.Length > SupabaseStorage.TamanioMaximo)
+                return BadRequest(new { message = "La imagen supera los 5 MB." });
+
+            // Se comprueba que sea una imagen de verdad (la misma libreria que arma el PDF tiene que poder leerla).
+            try
+            {
+                using var ms = new System.IO.MemoryStream();
+                await archivo.CopyToAsync(ms);
+                QuestPDF.Infrastructure.Image.FromBinaryData(ms.ToArray()).Dispose();
+            }
+            catch (Exception)
+            {
+                return BadRequest(new { message = "No se pudo leer la imagen. Probá con otro archivo JPG o PNG." });
+            }
+
+            try
+            {
+                var url = await SupabaseStorage.SubirImagenAsync(_config, archivo, "u" + User.IdUsuario(), "escuelas");
+                return Ok(new { url });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         private bool PuedeVer(Pedido p) => User.EsAdmin() || p.IdUsuarioCreo == User.IdUsuario();
@@ -41,6 +89,9 @@ namespace Librerias.API
                 return BadRequest(new { message = "La cantidad de nenes no puede superar la cantidad de alumnos." });
             if (string.IsNullOrWhiteSpace(data.NombreLista))
                 return BadRequest(new { message = "Ingresá un nombre para la lista." });
+            data.LogoEscuela = string.IsNullOrWhiteSpace(data.LogoEscuela) ? null : data.LogoEscuela.Trim();
+            if (data.LogoEscuela != null && !LogoValido(data.LogoEscuela))
+                return BadRequest(new { message = "El logo de la escuela no es válido. Volvé a subirlo." });
 
             // Un docente solo carga pedidos a su nombre; el administrador puede elegir el docente.
             int idUsuario = User.IdUsuario();
@@ -92,6 +143,7 @@ namespace Librerias.API
             pedido.NombreEscuela = data.NombreEscuela?.Trim();
             pedido.NombreSalita = data.NombreSalita?.Trim();
             pedido.Observaciones = data.Observaciones?.Trim();
+            pedido.LogoEscuela = data.LogoEscuela;
             pedido.ImporteTotal = items.Sum(i => i.Cantidad * precios[i.Codigo]);
             await _context.SaveChangesAsync();
 
@@ -200,6 +252,7 @@ namespace Librerias.API
                 nombreEscuela = pedido.NombreEscuela,
                 nombreSalita = pedido.NombreSalita,
                 observaciones = pedido.Observaciones,
+                logoEscuela = pedido.LogoEscuela,
                 detalles,
                 alumnos
             });
@@ -221,7 +274,8 @@ namespace Librerias.API
                 FondoNena = fondoNena,
                 Resumen = resumen,
                 Alumno = alumno,
-                Hojas = hojas
+                Hojas = hojas,
+                LogoEscuela = await SupabaseStorage.DescargarAsync(_config, pedido.LogoEscuela)
             }, _env.WebRootPath);
 
             if (descargar) return File(pdf, "application/pdf", archivo);
@@ -255,6 +309,7 @@ namespace Librerias.API
             public string NombreEscuela { get; set; }
             public string NombreSalita { get; set; }
             public string Observaciones { get; set; }
+            public string LogoEscuela { get; set; }
             public List<DetalleDTO> Detalles { get; set; } = new();
         }
 

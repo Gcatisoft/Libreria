@@ -149,6 +149,34 @@
                         <div class="invalid-feedback">Ingresá la salita o grado.</div>
                     </div>
                 </div>
+                <div class="form-group">
+                    <label>Logo de la escuela <span class="text-muted fw-400">(opcional)</span></label>
+                    <input type="file" id="logoArchivo" accept="image/png,image/jpeg,image/webp" class="d-none" />
+                    <div class="logo-escuela" id="logoCaja">
+                        <div class="logo-escuela-img" id="logoPrevia" role="button" tabindex="0" aria-label="Subir logo de la escuela">
+                            <i class="fa-solid fa-school"></i>
+                        </div>
+                        <div class="min-w-0 flex-fill">
+                            <div class="small" id="logoTexto">Va arriba de cada hoja de la lista que reciben las familias. JPG, PNG o WEBP, hasta 5 MB.</div>
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-sm btn-light-x" id="logoSubir"><i class="fa-solid fa-cloud-arrow-up mr-1"></i><span>Subir logo</span></button>
+                                <button type="button" class="btn btn-sm btn-light-x text-danger d-none" id="logoQuitar"><i class="fa-solid fa-trash-can mr-1"></i>Quitar</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if (Model.LogosAnteriores.Count > 0)
+                    {
+                        <div class="form-hint mt-2" id="logosAnteriores">
+                            <div class="mb-1">O usá uno que ya subiste:</div>
+                            <div class="d-flex flex-wrap" style="gap:.5rem">
+                                @foreach (var l in Model.LogosAnteriores)
+                                {
+                                    <button type="button" class="logo-anterior" data-logo="@l.url" title="@l.escuela"><img src="@l.url" alt="@l.escuela" loading="lazy" /></button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
                 <div class="form-group mb-0">
                     <label for="observaciones">Observaciones</label>
                     <textarea id="observaciones" class="form-control" rows="3" maxlength="2000" placeholder="Opcional: aclaraciones para la librería"></textarea>
@@ -262,6 +290,53 @@
             const urlCat = new URLSearchParams(location.search).get("cat");
             if (urlCat !== null) { f.cat = urlCat; f.pagina = 1; }
             let paso = 1;
+            let logoEscuela = null;
+
+            // ---------- Logo de la escuela ----------
+            function ponerLogo(url) {
+                logoEscuela = url || null;
+                const previa = document.getElementById("logoPrevia");
+                previa.innerHTML = logoEscuela ? `<img src="${e(logoEscuela)}" alt="Logo de la escuela" />` : '<i class="fa-solid fa-school"></i>';
+                previa.classList.toggle("con-logo", !!logoEscuela);
+                document.querySelector("#logoSubir span").textContent = logoEscuela ? "Cambiar logo" : "Subir logo";
+                document.getElementById("logoQuitar").classList.toggle("d-none", !logoEscuela);
+                document.querySelectorAll(".logo-anterior").forEach(b => b.classList.toggle("activo", b.dataset.logo === logoEscuela));
+            }
+            async function subirLogo(file) {
+                if (!file) return;
+                if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return App.error("El logo tiene que ser JPG, PNG o WEBP.");
+                if (file.size > 5 * 1024 * 1024) return App.error("La imagen supera los 5 MB.");
+                const btn = document.getElementById("logoSubir");
+                const antes = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm mr-1"></span>Subiendo...';
+                try {
+                    const fd = new FormData();
+                    fd.append("archivo", file);
+                    const r = await App.api("api/pedidos/logo", { method: "POST", body: fd });
+                    ponerLogo(r.url);
+                    guardarBorrador();
+                    App.toast("Logo cargado");
+                } catch (ex) {
+                    App.error(ex.message, "No se pudo subir el logo");
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = antes;
+                    ponerLogo(logoEscuela);
+                    document.getElementById("logoArchivo").value = "";
+                }
+            }
+            const elegirLogo = () => document.getElementById("logoArchivo").click();
+            document.getElementById("logoSubir").addEventListener("click", elegirLogo);
+            document.getElementById("logoPrevia").addEventListener("click", elegirLogo);
+            document.getElementById("logoPrevia").addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); elegirLogo(); } });
+            document.getElementById("logoArchivo").addEventListener("change", ev => subirLogo(ev.target.files[0]));
+            document.getElementById("logoQuitar").addEventListener("click", () => { ponerLogo(null); guardarBorrador(); });
+            document.querySelectorAll(".logo-anterior").forEach(b => b.addEventListener("click", () => { ponerLogo(b.dataset.logo); guardarBorrador(); }));
+            const cajaLogo = document.getElementById("logoCaja");
+            ["dragover", "dragenter"].forEach(t => cajaLogo.addEventListener(t, ev => { ev.preventDefault(); cajaLogo.classList.add("drag"); }));
+            ["dragleave", "drop"].forEach(t => cajaLogo.addEventListener(t, () => cajaLogo.classList.remove("drag")));
+            cajaLogo.addEventListener("drop", ev => { ev.preventDefault(); subirLogo(ev.dataTransfer.files[0]); });
 
             function guardarVista() {
                 const { vista, porPagina, ...resto } = f;
@@ -289,6 +364,7 @@
                 const d = carrito.datos || {};
                 set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos); set("cantidadNenes", d.cantidadNenes);
                 set("escuela", d.nombreEscuela); set("salita", d.nombreSalita); set("observaciones", d.observaciones);
+                ponerLogo(d.logoEscuela || null);
                 if (document.getElementById("docente")) set("docente", d.idUsuario || USUARIO);
                 guardarBorrador();   // así la ficha del producto encuentra el mismo carrito
 
@@ -308,7 +384,8 @@
             function guardarBorrador() {
                 carrito.datos = {
                     nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), cantidadNenes: val("cantidadNenes"), nombreEscuela: val("escuela"),
-                    nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null
+                    nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null,
+                    logoEscuela: logoEscuela
                 };
                 carrito.guardar();
             }
@@ -639,6 +716,7 @@
                             nombreEscuela: val("escuela"),
                             nombreSalita: val("salita"),
                             observaciones: val("observaciones"),
+                            logoEscuela: logoEscuela,
                             detalles: [...carrito.items.entries()].map(([c, n]) => ({ codigoArticulo: c, cantidad: n, precio: porCodigo.get(c).p }))
                         }
                     });
