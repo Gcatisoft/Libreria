@@ -192,9 +192,7 @@
             </div>
             <div class="cart-items" data-cart-items></div>
             <div class="card-x-foot">
-                <div class="summary-line"><span class="text-muted">Artículos</span><b data-cart-unidades>0</b></div>
-                <div class="summary-line"><span class="text-muted">Promedio por alumno</span><b id="porAlumno">—</b></div>
-                <div class="summary-line total"><span>Total</span><span data-cart-total>$ 0,00</span></div>
+                <div class="summary-line total"><span>Útiles en total</span><b data-cart-unidades>0</b></div>
                 <button type="button" class="btn btn-brand btn-block btn-lg mt-3" id="btnConfirmar"><i class="fa-solid fa-check mr-2"></i>@(Model.EsEdicion ? "Guardar cambios" : "Confirmar pedido")</button>
                 <div class="form-hint text-center"><i class="fa-solid fa-palette mr-1"></i>Después elegís los dibujos de cada hoja para imprimir.</div>
                 <button type="button" class="btn btn-light-x btn-block mt-2 d-lg-none" data-volver><i class="fa-solid fa-arrow-left mr-1"></i> Volver a artículos</button>
@@ -568,7 +566,7 @@
                 document.getElementById("ayudaNenes").innerHTML = alumnos > 0 && nenes !== null && nenes >= 0 && nenes <= alumnos
                     ? `<i class="fa-solid fa-palette mr-1"></i><b>${nenes}</b> hojas de nene y <b>${alumnos - nenes}</b> de nena en el PDF.`
                     : '<i class="fa-solid fa-palette mr-1"></i>Define los dibujos de cada hoja del PDF.';
-                document.getElementById("porAlumno").textContent = alumnos > 0 ? App.money(t / alumnos) : "—";
+                if (document.getElementById("porAlumno")) document.getElementById("porAlumno").textContent = alumnos > 0 ? App.money(t / alumnos) : "—";
             }
 
             async function vaciar() {
