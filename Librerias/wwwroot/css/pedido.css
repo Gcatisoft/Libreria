@@ -269,3 +269,24 @@ html.txt-lg .pintura .nombre { font-size: .86rem; }
 .paleta-wrap { padding: .75rem .75rem 0; }
 @media (min-width: 576px) { .paleta-wrap { padding: 1rem 1.25rem 0; } }
 .paleta-titulo { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: .45rem; }
+.atajos .btn.active { border-color: var(--brand); background: var(--brand-50); color: var(--brand-600); }
+.atajos .small { margin-top: .15rem; }
+
+/* Atajos "1 x niño" / "2 x niño" en las tarjetas del catálogo */
+.por-alumno { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: .3rem; margin-top: .4rem; }
+.por-alumno button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 32px; padding: .2rem .35rem;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink-2); font-size: .78rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color .15s, background .15s; }
+.por-alumno button i { color: var(--muted); font-size: .8em; }
+.por-alumno button small { font-size: .72rem; font-weight: 700; color: var(--muted); background: var(--line-2); border-radius: 999px; padding: 0 .4rem; }
+.por-alumno button:hover { border-color: var(--brand); background: var(--brand-50); }
+.por-alumno button.activo { border-color: var(--brand); background: var(--brand-50); color: var(--brand-600); }
+.por-alumno button.activo i, .por-alumno button.activo small { color: var(--brand-600); }
+.product-row .pr-action .por-alumno { width: 100%; }
+.product-row .pr-action .por-alumno button { gap: .2rem; padding: .2rem .25rem; font-size: .74rem; }
+.product-row .pr-action .por-alumno button small { padding: 0 .3rem; }
+
+/* Indicador del grupo en la barra del catálogo */
+.grupo-chip { display: inline-flex; align-items: center; gap: .4rem; border: 1px dashed var(--brand); background: var(--brand-50); color: var(--brand-600);
+    border-radius: 999px; padding: .25rem .75rem; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.grupo-chip.listo { border-style: solid; }
+.grupo-chip:hover { background: var(--brand-100); }

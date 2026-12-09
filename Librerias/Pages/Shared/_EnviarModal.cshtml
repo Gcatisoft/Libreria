@@ -1,0 +1,19 @@
+@* Enviar a cada familia la hoja de su hijo/a, por mail (automatico) o WhatsApp. La maneja wwwroot/js/enviar-familias.js. *@
+<div class="modal fade" id="modalEnviar" tabindex="-1" role="dialog" aria-labelledby="enviarTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title" id="enviarTitulo"><i class="fa-solid fa-paper-plane text-brand mr-2"></i>Enviar a las familias</h5>
+                    <div class="small text-muted text-truncate" id="enviarSub"></div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="enviarCuerpo"></div>
+            <div class="modal-footer d-none" id="enviarPie">
+                <div class="small text-muted mr-auto" id="enviarProgreso"></div>
+                <button type="button" class="btn btn-brand" id="enviarMails"><i class="fa-solid fa-envelope mr-1"></i> <span>Enviar por mail</span></button>
+            </div>
+        </div>
+    </div>
+</div>

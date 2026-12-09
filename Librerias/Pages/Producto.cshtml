@@ -63,7 +63,7 @@
                 @if (a.p > 0)
                 {
                     <div class="ficha-cant" id="fichaCant">
-                        <label class="d-block mb-2" for="cant">¿Cuántos para toda la salita?</label>
+                        <label class="d-block mb-2" for="cant">¿Cuántos para todos los alumnos?</label>
                         <div class="d-flex align-items-center flex-wrap" style="gap:.75rem">
                             <div class="qty qty-lg">
                                 <button type="button" id="menos" aria-label="Quitar uno"><i class="fa-solid fa-minus"></i></button>
@@ -125,7 +125,23 @@
                 if (desdeCatalogo) { ev.preventDefault(); history.back(); }
             }));
 
-            function alumnos() { const n = parseInt((carrito.datos || {}).cantidadAlumnos, 10); return n > 0 ? n : 0; }
+            // Cantidad de alumnos del pedido: la de la lista de alumnos si la cargó, o la que escribió.
+            function alumnos() {
+                const d = carrito.datos || {};
+                if (Array.isArray(d.alumnos) && d.alumnos.length) return d.alumnos.length;
+                const n = parseInt(d.cantidadAlumnos, 10);
+                return n > 0 && n <= 500 ? n : 0;
+            }
+            const hayListaAlumnos = () => Array.isArray((carrito.datos || {}).alumnos) && carrito.datos.alumnos.length > 0;
+
+            /** Pregunta cuántos alumnos son y lo guarda en el pedido (después aparece en "Datos de la lista"). */
+            async function pedirAlumnos() {
+                const n = await Pedido.pedirAlumnos(alumnos());
+                if (!n) return 0;
+                carrito.datos = Object.assign({}, carrito.datos, { cantidadAlumnos: String(n) });
+                carrito.guardar();
+                return n;
+            }
 
             function render() {
                 if ($("cant")) {
@@ -140,11 +156,13 @@
                         : `<span class="text-muted">Todavía no está en tu pedido.</span>`;
                     const al = alumnos();
                     const atajos = [[1, "+1"], [5, "+5"], [10, "+10"]].map(([d, t]) => `<button type="button" class="btn btn-light-x" data-sumar="${d}">${t}</button>`);
-                    if (al) {
-                        atajos.push(`<button type="button" class="btn btn-light-x" data-fijar="${al}"><i class="fa-solid fa-children mr-1"></i>1 por alumno (${al})</button>`);
-                        atajos.push(`<button type="button" class="btn btn-light-x" data-fijar="${al * 2}">2 por alumno (${al * 2})</button>`);
-                    }
-                    $("atajos").innerHTML = atajos.join("");
+                    // Por alumno: la app calcula el total con la cantidad de alumnos (si falta, la pregunta).
+                    [1, 2].forEach(k => atajos.push(`<button type="button" class="btn btn-light-x ${al && n === al * k ? "active" : ""}" data-por-alumno="${k}">
+                        <i class="fa-solid fa-children mr-1"></i>${k} x niño${al ? ` <b>(${al * k})</b>` : ""}</button>`));
+                    $("atajos").innerHTML = atajos.join("") +
+                        `<div class="w-100 small text-muted">${al
+                            ? `<i class="fa-solid fa-users mr-1"></i>Grupo de ${al} alumnos${hayListaAlumnos() ? " (según tu lista)" : ` · <a href="#" data-cambiar-alumnos>cambiar</a>`}`
+                            : '<i class="fa-solid fa-circle-info mr-1"></i>Con "x niño" te preguntamos cuántos alumnos son y calculamos el total.'}</div>`;
                 }
                 if ($("relacionados")) {
                     $("relacionados").innerHTML = RELACIONADOS.map(r => Pedido.tarjeta(r, carrito.get(r.c), { pedidoId: PEDIDO_ID })).join("");
@@ -163,8 +181,18 @@
             }
 
             document.addEventListener("click", ev => {
-                const t = ev.target.closest("#mas,#menos,[data-sumar],[data-fijar],[data-add],[data-mas],[data-menos]");
+                const t = ev.target.closest("#mas,#menos,[data-sumar],[data-fijar],[data-por-alumno],[data-cambiar-alumnos],[data-add],[data-mas],[data-menos]");
                 if (!t) return;
+                if (t.dataset.porAlumno) {
+                    const k = +t.dataset.porAlumno;
+                    (async () => { const al = alumnos() || await pedirAlumnos(); if (al) fijar(A.c, al * k, true); })();
+                    return;
+                }
+                if (t.hasAttribute("data-cambiar-alumnos")) {
+                    ev.preventDefault();
+                    (async () => { if (await pedirAlumnos()) render(); })();
+                    return;
+                }
                 if (t.id === "mas") fijar(A.c, carrito.get(A.c) + 1, carrito.get(A.c) === 0);
                 else if (t.id === "menos") fijar(A.c, carrito.get(A.c) - 1);
                 else if (t.dataset.sumar) fijar(A.c, carrito.get(A.c) + +t.dataset.sumar, true);

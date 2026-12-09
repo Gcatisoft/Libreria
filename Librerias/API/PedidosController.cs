@@ -1,6 +1,7 @@
 using Librerias.Models;
 using Librerias.Utilidades;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -21,12 +22,14 @@ namespace Librerias.API
         private readonly LibreriasContext _context;
         private readonly IWebHostEnvironment _env;
         private readonly IConfiguration _config;
+        private readonly IDataProtectionProvider _dp;
 
-        public PedidosController(LibreriasContext context, IWebHostEnvironment env, IConfiguration config)
+        public PedidosController(LibreriasContext context, IWebHostEnvironment env, IConfiguration config, IDataProtectionProvider dp)
         {
             _context = context;
             _env = env;
             _config = config;
+            _dp = dp;
         }
 
         private static readonly string[] tiposLogo = { "image/png", "image/jpeg", "image/webp" };
@@ -89,6 +92,15 @@ namespace Librerias.API
                 return BadRequest(new { message = "La cantidad de nenes no puede superar la cantidad de alumnos." });
             if (string.IsNullOrWhiteSpace(data.NombreLista))
                 return BadRequest(new { message = "Ingresá un nombre para la lista." });
+            data.Alumnos ??= new List<AlumnoDTO>();
+            if (data.Alumnos.Count > 0)
+            {
+                var errores = ListaAlumnos.Validar(data.Alumnos);
+                if (errores.Count > 0)
+                    return BadRequest(new { message = "Revisá la lista de alumnos:\n" + string.Join("\n", errores) });
+                if (data.Alumnos.Count != data.CantidadAlumnos)
+                    return BadRequest(new { message = $"Cargaste {data.Alumnos.Count} alumnos en la lista pero la cantidad de alumnos es {data.CantidadAlumnos}." });
+            }
             data.LogoEscuela = string.IsNullOrWhiteSpace(data.LogoEscuela) ? null : data.LogoEscuela.Trim();
             if (data.LogoEscuela != null && !LogoValido(data.LogoEscuela))
                 return BadRequest(new { message = "El logo de la escuela no es válido. Volvé a subirlo." });
@@ -129,6 +141,7 @@ namespace Librerias.API
 
                 _context.PedidoAlumnos.RemoveRange(_context.PedidoAlumnos.Where(a => a.IdPedido == pedido.Id));
                 _context.PedidoDetalles.RemoveRange(_context.PedidoDetalles.Where(d => d.IdPedido == pedido.Id));
+                _context.AlumnosContacto.RemoveRange(_context.AlumnosContacto.Where(a => a.IdPedido == pedido.Id));
                 if (User.EsAdmin()) pedido.IdUsuarioCreo = idUsuario;
             }
             else
@@ -187,6 +200,16 @@ namespace Librerias.API
                 }
             }
 
+            for (int i = 0; i < data.Alumnos.Count; i++)
+                _context.AlumnosContacto.Add(new AlumnoContacto
+                {
+                    IdPedido = pedido.Id,
+                    NumeroAlumno = i + 1,
+                    Nombre = data.Alumnos[i].Nombre,
+                    Email = data.Alumnos[i].Email,
+                    Whatsapp = data.Alumnos[i].Whatsapp
+                });
+
             foreach (var a in alumnos)
                 foreach (var kv in a.CantidadesPorItem)
                     _context.PedidoAlumnos.Add(new PedidoAlumnos
@@ -227,7 +250,7 @@ namespace Librerias.API
                                       nombreArticulo = a != null ? a.Descripcion : d.CodigoArticulo
                                   }).ToListAsync();
 
-            var alumnos = await _context.PedidoAlumnos
+            var reparto = await _context.PedidoAlumnos
                 .Where(g => g.IdPedido == id)
                 .GroupBy(g => g.NumeroAlumno)
                 .Select(grp => new
@@ -238,6 +261,12 @@ namespace Librerias.API
                 })
                 .OrderBy(a => a.numero)
                 .ToListAsync();
+            var contactos = await _context.AlumnosContacto.Where(a => a.IdPedido == id).ToDictionaryAsync(a => a.NumeroAlumno);
+            var alumnos = reparto.Select(a =>
+            {
+                var c = contactos.GetValueOrDefault(a.numero);
+                return new { a.numero, a.monto, a.articulos, nombre = c?.Nombre, email = c?.Email, whatsapp = c?.Whatsapp };
+            }).ToList();
 
             return Ok(new
             {
@@ -283,6 +312,152 @@ namespace Librerias.API
             return File(pdf, "application/pdf");
         }
 
+        // ---------------- Lista de alumnos ----------------
+
+        /// <summary>Lee una planilla (.xlsx) o CSV con los alumnos y la devuelve para revisarla antes de guardar.</summary>
+        [HttpPost("alumnos/importar")]
+        [RequestSizeLimit(3 * 1024 * 1024)]
+        public IActionResult ImportarAlumnos(IFormFile archivo)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return BadRequest(new { message = "Elegí una planilla." });
+            try
+            {
+                using var st = archivo.OpenReadStream();
+                var alumnos = ListaAlumnos.Importar(st, archivo.FileName);
+                if (alumnos.Count == 0)
+                    return BadRequest(new { message = "La planilla no tiene alumnos. Poné un alumno por fila: nombre, mail y WhatsApp." });
+                if (alumnos.Count > ListaAlumnos.Maximo)
+                    return BadRequest(new { message = $"La planilla tiene más de {ListaAlumnos.Maximo} alumnos." });
+                return Ok(new { alumnos });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception)
+            {
+                return BadRequest(new { message = "No se pudo leer la planilla. Guardala como Excel (.xlsx) o CSV y probá de nuevo." });
+            }
+        }
+
+        /// <summary>Planilla modelo para completar con los alumnos.</summary>
+        [HttpGet("alumnos/plantilla")]
+        public IActionResult PlantillaAlumnos() =>
+            File(ListaAlumnos.Plantilla(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Alumnos-modelo.xlsx");
+
+        /// <summary>Dibujo ("e3", "a1"...) de la hoja n segun lo elegido en la ventana del PDF.</summary>
+        private static string FondoDe(string hojas, int n)
+        {
+            var partes = (hojas ?? "").Split(',');
+            return n >= 1 && n <= partes.Length && partes[n - 1].Trim().Length == 2 ? partes[n - 1].Trim().ToLowerInvariant() : "";
+        }
+
+        private string UrlHoja(int pedidoId, int numero, string fondo) =>
+            $"{Request.Scheme}://{Request.Host}{Request.PathBase}/hoja/{EnlaceHoja.Crear(_dp, pedidoId, numero, fondo)}";
+
+        /// <summary>
+        /// Enlaces publicos a la hoja de cada alumno (para mandarlos por WhatsApp o mail) y
+        /// el numero de WhatsApp listo para wa.me.
+        /// </summary>
+        [HttpPost("{id}/enlaces")]
+        public async Task<IActionResult> Enlaces(int id, [FromBody] EnvioRequest data)
+        {
+            var pedido = await _context.Pedido.Include(p => p.Usuarios).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+            if (!PuedeVer(pedido)) return Forbid();
+
+            var contactos = await _context.AlumnosContacto.Where(a => a.IdPedido == id).ToDictionaryAsync(a => a.NumeroAlumno);
+            var alumnos = Enumerable.Range(1, pedido.CantidadAlumnos).Select(n =>
+            {
+                var c = contactos.GetValueOrDefault(n);
+                return new
+                {
+                    numero = n,
+                    nombre = c?.Nombre,
+                    email = c?.Email,
+                    whatsapp = c?.Whatsapp,
+                    wa = ListaAlumnos.NumeroWhatsapp(c?.Whatsapp),
+                    url = UrlHoja(id, n, FondoDe(data?.Hojas, n))
+                };
+            }).ToList();
+
+            return Ok(new
+            {
+                nombreLista = pedido.NombreLista,
+                escuela = pedido.NombreEscuela,
+                aula = pedido.NombreSalita,
+                docente = pedido.Usuarios == null ? "" : $"{pedido.Usuarios.Nombre} {pedido.Usuarios.Apellido}".Trim(),
+                mailConfigurado = Correo.Configurado(_config),
+                alumnos
+            });
+        }
+
+        /// <summary>Manda por mail a cada familia la hoja de su hijo/a (PDF adjunto y enlace).</summary>
+        [HttpPost("{id}/enviarMails")]
+        public async Task<IActionResult> EnviarMails(int id, [FromBody] EnvioRequest data)
+        {
+            if (!Correo.Configurado(_config))
+                return BadRequest(new { message = "El envío de mails todavía no está configurado en el sistema. Pedile al administrador que lo active, o mandá los enlaces por WhatsApp." });
+            if (data?.Numeros == null || data.Numeros.Count == 0)
+                return BadRequest(new { message = "Elegí al menos un alumno." });
+            if (data.Numeros.Count > 10)
+                return BadRequest(new { message = "Se envían de a 10 mails como máximo por vez." });
+
+            var pedido = await _context.Pedido.Include(p => p.Usuarios).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound(new { message = "El pedido no existe." });
+            if (!PuedeVer(pedido)) return Forbid();
+
+            var numeros = data.Numeros.Distinct().ToList();
+            var contactos = await _context.AlumnosContacto
+                .Where(a => a.IdPedido == id && numeros.Contains(a.NumeroAlumno))
+                .ToDictionaryAsync(a => a.NumeroAlumno);
+            var logo = await SupabaseStorage.DescargarAsync(_config, pedido.LogoEscuela);
+            var docente = pedido.Usuarios == null ? "" : $"{pedido.Usuarios.Nombre} {pedido.Usuarios.Apellido}".Trim();
+            string H(string t) => System.Net.WebUtility.HtmlEncode(t ?? "");
+
+            var resultados = new List<object>();
+            using var smtp = Correo.Cliente(_config);
+            foreach (var n in numeros)
+            {
+                var c = contactos.GetValueOrDefault(n);
+                if (c == null || string.IsNullOrWhiteSpace(c.Email))
+                {
+                    resultados.Add(new { numero = n, ok = false, error = "No tiene mail cargado." });
+                    continue;
+                }
+                try
+                {
+                    var fondo = FondoDe(data.Hojas, n);
+                    var (pdf, archivo) = await PedidoPdf.GenerarAsync(_context, pedido, new OpcionesPdf
+                    {
+                        Alumno = n,
+                        Resumen = false,
+                        Hojas = fondo.Length == 2 ? string.Join(",", Enumerable.Repeat("", n - 1).Append(fondo)) : null,
+                        LogoEscuela = logo
+                    }, _env.WebRootPath);
+                    var url = UrlHoja(id, n, fondo);
+                    var aula = string.IsNullOrWhiteSpace(pedido.NombreSalita) ? "" : " de " + H(pedido.NombreSalita);
+                    var escuela = string.IsNullOrWhiteSpace(pedido.NombreEscuela) ? "" : " · " + H(pedido.NombreEscuela);
+                    var html = $@"<div style=""font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1f2937;max-width:560px"">
+<p>¡Hola, familia de <b>{H(c.Nombre)}</b>!</p>
+<p>Les compartimos la <b>lista de útiles</b>{aula}{escuela}.</p>
+<p>Va adjunta en PDF. También la pueden ver o descargar desde acá:</p>
+<p><a href=""{H(url)}"" style=""display:inline-block;background:#f08a24;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold"">Ver la lista de {H(c.Nombre)}</a></p>
+<p>Saludos,<br>{H(string.IsNullOrWhiteSpace(docente) ? "La docente" : docente)}</p>
+</div>";
+                    await Correo.EnviarAsync(smtp, _config, c.Email, $"Lista de útiles de {c.Nombre} · {pedido.NombreLista}", html,
+                                             pedido.Usuarios?.Email, pdf, archivo);
+                    resultados.Add(new { numero = n, ok = true, error = (string)null });
+                }
+                catch (Exception ex)
+                {
+                    resultados.Add(new { numero = n, ok = false, error = ex is System.Net.Mail.SmtpException ? "El servidor de mail rechazó el envío." : "No se pudo enviar." });
+                }
+            }
+            return Ok(new { resultados });
+        }
+
         [HttpDelete("{id}")]
         public async Task<IActionResult> Eliminar(int id)
         {
@@ -293,6 +468,7 @@ namespace Librerias.API
             await using var tx = await _context.Database.BeginTransactionAsync();
             _context.PedidoAlumnos.RemoveRange(_context.PedidoAlumnos.Where(a => a.IdPedido == id));
             _context.PedidoDetalles.RemoveRange(_context.PedidoDetalles.Where(d => d.IdPedido == id));
+            _context.AlumnosContacto.RemoveRange(_context.AlumnosContacto.Where(a => a.IdPedido == id));
             _context.Pedido.Remove(pedido);
             await _context.SaveChangesAsync();
             await tx.CommitAsync();
@@ -311,6 +487,16 @@ namespace Librerias.API
             public string Observaciones { get; set; }
             public string LogoEscuela { get; set; }
             public List<DetalleDTO> Detalles { get; set; } = new();
+            /// <summary>Opcional: nombre y contacto de cada alumno, en orden (alumno 1, 2, ...).</summary>
+            public List<AlumnoDTO> Alumnos { get; set; } = new();
+        }
+
+        public class EnvioRequest
+        {
+            /// <summary>Dibujo de cada hoja, como lo arma pdf-fondos.js: "e3,a1,...".</summary>
+            public string Hojas { get; set; }
+            /// <summary>Alumnos a los que se les manda el mail (de a pocos, para no superar el tiempo de la solicitud).</summary>
+            public List<int> Numeros { get; set; } = new();
         }
 
         public class DetalleDTO

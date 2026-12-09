@@ -13,7 +13,7 @@
 <div class="page-head">
     <div>
         <h1>@ViewData["Title"]</h1>
-        <p>@(Model.EsAdmin ? "Todas las listas cargadas por los docentes." : "Las listas de útiles que armaste para tus salitas.")</p>
+        <p>@(Model.EsAdmin ? "Todas las listas cargadas por los docentes." : "Las listas de útiles que armaste para tus aulas.")</p>
     </div>
     <div class="actions">
         <a asp-page="Create" class="btn btn-brand"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
@@ -46,7 +46,7 @@ else
         <div class="toolbar">
             <div class="input-icon search">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="search" class="form-control" id="buscar" placeholder="Buscar por lista, escuela o salita..." />
+                <input type="search" class="form-control" id="buscar" placeholder="Buscar por lista, escuela o aula..." />
             </div>
             @if (Model.EsAdmin)
             {
@@ -112,6 +112,7 @@ else
                                 <button class="btn-action" data-toggle="dropdown" title="Más opciones"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                 <div class="dropdown-menu dropdown-menu-right">
                                     <a class="dropdown-item" href="#" data-pdf="@p.Id" data-alumnos="@p.CantidadAlumnos" data-nenes="@p.CantidadNenes" data-nombre="@p.NombreLista"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</a>
+                                    <a class="dropdown-item" href="#" data-enviar="@p.Id" data-alumnos="@p.CantidadAlumnos" data-nenes="@p.CantidadNenes" data-nombre="@p.NombreLista"><i class="fa-solid fa-paper-plane"></i> Enviar a las familias</a>
                                     <a class="dropdown-item" asp-page="Create" asp-route-copiar="@p.Id"><i class="fa-regular fa-copy"></i> Duplicar pedido</a>
                                     <div class="dropdown-divider"></div>
                                     <a class="dropdown-item text-danger" href="#" data-eliminar="@p.Id" data-nombre="@p.NombreLista"><i class="fa-solid fa-trash text-danger"></i> Eliminar</a>
@@ -144,6 +145,7 @@ else
             <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-soft-danger" id="detalleEliminar"><i class="fa-solid fa-trash mr-1"></i> Eliminar</button>
                 <div class="d-flex flex-wrap" style="gap:.5rem">
+                    <button type="button" class="btn btn-light-x" id="detalleEnviar"><i class="fa-solid fa-paper-plane mr-1 text-brand"></i> Enviar a las familias</button>
                     <button type="button" class="btn btn-light-x" id="detalleImprimir"><i class="fa-solid fa-file-pdf mr-1" style="color:#dc2626"></i> PDF</button>
                     <a class="btn btn-brand" id="detalleEditar"><i class="fa-solid fa-pen mr-1"></i> Editar</a>
                 </div>
@@ -153,6 +155,7 @@ else
 </div>
 
 <partial name="_PdfModal" />
+<partial name="_EnviarModal" />
 
 @section Styles {
     <link rel="stylesheet" href="~/css/pedido.css" asp-append-version="true" />
@@ -161,6 +164,7 @@ else
 @section Scripts {
     <script src="~/js/pedido.js" asp-append-version="true"></script>
     <script src="~/js/pdf-fondos.js" asp-append-version="true"></script>
+    <script src="~/js/enviar-familias.js" asp-append-version="true"></script>
     <script>
         const VER_IMPORTES = @(Model.EsAdmin ? "true" : "false");   // las docentes no ven precios
         (function () {
@@ -201,6 +205,11 @@ else
             }
 
             // ---------- PDF: dibujos hoja por hoja (wwwroot/js/pdf-fondos.js) ----------
+            function abrirEnviar(id, alumnos, nenes, nombre) {
+                const abrir = () => EnviarFamilias.abrir({ id, alumnos, nenes, nombre });
+                if ($("#modalDetalle").hasClass("show")) $("#modalDetalle").one("hidden.bs.modal", abrir).modal("hide");
+                else abrir();
+            }
             function abrirPdf(id, alumnos, nenes, nombre) {
                 const abrir = () => PdfFondos.abrir({ id: +id, alumnos: +alumnos, nenes: nenes === "" || nenes == null ? null : +nenes, nombre });
                 // Si se abre desde el detalle, primero se cierra esa ventana.
@@ -228,7 +237,7 @@ else
                     cuerpo.innerHTML = `
                         <div class="info-grid">
                             <div><small>Escuela</small><b>${e(d.nombreEscuela || "—")}</b></div>
-                            <div><small>Salita</small><b>${e(d.nombreSalita || "—")}</b></div>
+                            <div><small>Aula / grado</small><b>${e(d.nombreSalita || "—")}</b></div>
                             <div><small>Alumnos</small><b>${d.cantidadAlumnos}</b></div>
                             <div><small>Útiles en total</small><b>${unidades}</b></div>
                             ${VER_IMPORTES ? `<div><small>Importe</small><b>${App.money(d.importeTotal)}</b></div>` : ""}
@@ -255,12 +264,14 @@ else
                                 </table>
                             </div>
                             <div class="tab-pane fade" id="tabAlumnos" role="tabpanel">
-                                <p class="small text-muted">Los artículos se reparten en partes iguales entre los alumnos; lo que sobra se asigna de la forma más pareja posible.</p>
+                                <p class="small text-muted">Los artículos se reparten en partes iguales entre los alumnos; lo que sobra se asigna de la forma más pareja posible.
+                                    ${d.alumnos.some(a => a.nombre) ? "" : `<br><i class="fa-solid fa-users mr-1"></i>Si <a href="${App.url("Listas/Create?id=" + d.id)}">cargás los alumnos</a>, cada hoja sale con su nombre y se la podés mandar a la familia.`}</p>
                                 <table class="table-x table-cards">
                                     <thead><tr><th>Alumno</th><th class="text-right">Útiles</th>${VER_IMPORTES ? '<th class="text-right">Monto</th>' : ""}<th class="text-right">Hoja</th></tr></thead>
                                     <tbody>${d.alumnos.map(a => `
                                         <tr>
-                                            <td class="cell-main fw-600">${grupoAlumno(d, a.numero) === "e" ? '<span class="badge-x badge-info mr-1">Nene</span>' : '<span class="badge-x mr-1" style="background:#fdf2f8;color:#db2777">Nena</span>'} Alumno ${a.numero}</td>
+                                            <td class="cell-main fw-600">${grupoAlumno(d, a.numero) === "e" ? '<span class="badge-x badge-info mr-1">Nene</span>' : '<span class="badge-x mr-1" style="background:#fdf2f8;color:#db2777">Nena</span>'} ${a.nombre ? `${a.numero}. ${e(a.nombre)}` : `Alumno ${a.numero}`}
+                                                ${a.email ? '<i class="fa-regular fa-envelope text-muted ml-1" title="Tiene mail"></i>' : ""}${a.whatsapp ? '<i class="fa-brands fa-whatsapp text-muted ml-1" title="Tiene WhatsApp"></i>' : ""}</td>
                                             <td data-label="Útiles" class="text-right">${a.articulos}</td>
                                             ${VER_IMPORTES ? `<td data-label="Monto" class="text-right fw-700">${App.money(a.monto)}</td>` : ""}
                                             <td class="actions"><a class="btn btn-sm btn-light-x" target="_blank" href="${PdfFondos.urlAlumno(d.id, a.numero, d.cantidadAlumnos, d.cantidadNenes)}"><i class="fa-solid fa-file-pdf mr-1" style="color:#dc2626"></i> PDF</a></td>
@@ -280,10 +291,13 @@ else
                 if (bv) { e.preventDefault(); ver(bv.dataset.ver); return; }
                 const be = e.target.closest("[data-eliminar]");
                 if (be) { e.preventDefault(); eliminar(be.dataset.eliminar, be.dataset.nombre); return; }
+                const bs = e.target.closest("[data-enviar]");
+                if (bs) { e.preventDefault(); abrirEnviar(bs.dataset.enviar, bs.dataset.alumnos, bs.dataset.nenes, bs.dataset.nombre); return; }
                 const bp = e.target.closest("[data-pdf]");
                 if (bp) { e.preventDefault(); abrirPdf(bp.dataset.pdf, bp.dataset.alumnos, bp.dataset.nenes, bp.dataset.nombre); }
             });
             document.getElementById("detalleEliminar").addEventListener("click", () => actual && eliminar(actual.id, actual.nombreLista));
+            document.getElementById("detalleEnviar").addEventListener("click", () => actual && abrirEnviar(actual.id, actual.cantidadAlumnos, actual.cantidadNenes, actual.nombreLista));
             document.getElementById("detalleImprimir").addEventListener("click", () => actual && abrirPdf(actual.id, actual.cantidadAlumnos, actual.cantidadNenes, actual.nombreLista));
 
             // Abrir un pedido directo: Listas?ver=ID (por ejemplo, al terminar de guardarlo)

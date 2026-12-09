@@ -387,8 +387,8 @@ textarea.form-control { min-height: 90px; }
 @media (min-width: 992px) { .auth-side { display: flex; flex-direction: column; justify-content: flex-end; } }
 .auth-side h2 { color: #fff; font-size: 2rem; max-width: 460px; line-height: 1.15; }
 .auth-side p { color: #e2e8f0; max-width: 440px; }
-.auth-side .feature { display: flex; gap: .6rem; align-items: center; color: #e2e8f0; margin-top: .5rem; }
-.auth-side .feature i { color: var(--brand); }
+.auth-side .feature { display: flex; gap: .6rem; align-items: flex-start; color: #e2e8f0; margin-top: .5rem; max-width: 460px; line-height: 1.35; }
+.auth-side .feature i { color: var(--brand); margin-top: .2rem; flex: 0 0 auto; }
 .auth-main { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; background: var(--bg); }
 @media (min-width: 992px) { .auth-main { background: #fff; } }
 .auth-card { width: 100%; max-width: 420px; }
@@ -490,3 +490,33 @@ textarea.form-control { min-height: 90px; }
 .reportes td.text-right, .reportes .rank-bar b { white-space: nowrap; }
 .reportes .stat .val { font-size: 1.25rem; word-break: break-word; }
 @media (max-width: 575.98px) { .reportes .stat .val { font-size: 1.05rem; } .reportes .stat .ico { width: 38px; height: 38px; font-size: 1rem; } }
+
+/* ---------- Lista de alumnos (nombre, mail y WhatsApp de la familia) ---------- */
+.alumnos-caja { padding: .75rem; border: 1.5px dashed var(--line); border-radius: 12px; transition: border-color .15s, background .15s; }
+.alumnos-caja.drag { border-color: var(--brand); background: var(--brand-50); }
+.alumnos-caja.con-lista { border-style: solid; }
+.alumnos-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.alumnos-lista { margin-top: .75rem; max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.alumno-fila { display: grid; grid-template-columns: 2rem minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1fr) 2rem; gap: .4rem; align-items: center; padding: .4rem .5rem; border-bottom: 1px solid var(--line-2); }
+.alumno-fila:last-child { border-bottom: 0; }
+.alumno-fila.titulos { position: sticky; top: 0; background: #f8f9fb; z-index: 1; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.alumno-fila .num { font-size: .8rem; font-weight: 700; color: var(--muted); text-align: center; }
+.alumno-fila .form-control { height: 34px; padding: .25rem .5rem; font-size: .88rem; }
+.alumno-fila .quitar { border: 0; background: transparent; color: #9ca3af; width: 2rem; height: 2rem; border-radius: 8px; }
+.alumno-fila .quitar:hover { color: var(--danger); background: var(--danger-50); }
+@media (max-width: 575.98px) {
+    .alumno-fila { grid-template-columns: 1.6rem minmax(0, 1fr) 2rem; }
+    .alumno-fila.titulos { display: none; }
+    .alumno-fila [data-a="email"], .alumno-fila [data-a="whatsapp"] { grid-column: 2 / 3; }
+}
+
+/* Envío a las familias */
+.envio-fila { display: flex; align-items: center; gap: .6rem; padding: .55rem .25rem; border-bottom: 1px solid var(--line-2); }
+.envio-fila:last-child { border-bottom: 0; }
+.envio-fila .quien { flex: 1 1 auto; min-width: 0; }
+.envio-fila .quien b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.envio-fila .quien small { color: var(--muted); }
+.envio-fila .estado { font-size: .78rem; white-space: nowrap; }
+.btn-wsp { background: #25d366; color: #fff; border: 0; }
+.btn-wsp:hover, .btn-wsp:focus { background: #1ebe5b; color: #fff; }
+.btn-wsp.enviado { background: #dcfce7; color: #166534; }

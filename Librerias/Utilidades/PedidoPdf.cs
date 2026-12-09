@@ -73,7 +73,8 @@ namespace Librerias.Utilidades
 
         private record Linea(string Codigo, string Descripcion, int Cantidad);
 
-        private record Hoja(int Numero, bool EsNene, string Fondo, List<Linea> Lineas)
+        /// <param name="Alumno">Nombre del alumno si la docente cargo la lista; si no, la hoja lleva una linea para escribirlo.</param>
+        private record Hoja(int Numero, bool EsNene, string Fondo, List<Linea> Lineas, string Alumno)
         {
             public int Unidades => Lineas.Sum(l => l.Cantidad);
         }
@@ -122,6 +123,8 @@ namespace Librerias.Utilidades
             var q = ctx.PedidoAlumnos.Where(a => a.IdPedido == p.Id);
             if (op.Alumno.HasValue) q = q.Where(a => a.NumeroAlumno == op.Alumno.Value);
             var grupos = (await q.ToListAsync()).GroupBy(a => a.NumeroAlumno).OrderBy(g => g.Key).ToList();
+            var alumnos = await ctx.AlumnosContacto.Where(a => a.IdPedido == p.Id)
+                .ToDictionaryAsync(a => a.NumeroAlumno, a => a.Nombre);
 
             // Fondos: se reparten por orden dentro de cada grupo para que salgan variados,
             // salvo las hojas que la docente eligio una por una.
@@ -144,7 +147,7 @@ namespace Librerias.Utilidades
                 }
                 var lineas = g.Select(a => new Linea(a.CodigoArticulo, Nombre(a.CodigoArticulo), a.Cantidad))
                               .OrderBy(l => l.Descripcion).ToList();
-                hojas.Add(new Hoja(g.Key, nene, (nene ? "nene-" : "nena-") + indice, lineas));
+                hojas.Add(new Hoja(g.Key, nene, (nene ? "nene-" : "nena-") + indice, lineas, alumnos.GetValueOrDefault(g.Key)));
             }
 
             // Si se eligio hoja por hoja, el resumen cuenta los nenes reales.
@@ -161,12 +164,23 @@ namespace Librerias.Utilidades
             });
             doc.WithMetadata(new DocumentMetadata { Title = p.NombreLista, Author = "Del Norte - Librerías y Jugueterías", Creator = "Listas escolares" });
 
-            var sinAcentos = string.Concat((p.NombreLista ?? "pedido").Normalize(System.Text.NormalizationForm.FormD)
-                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
-            var nombreArchivo = new string(sinAcentos.Select(c => (c < 128 && char.IsLetterOrDigit(c)) ? c : '-').ToArray()).Trim('-');
-            if (nombreArchivo.Length > 50) nombreArchivo = nombreArchivo[..50];
-            var archivo = op.Alumno.HasValue ? $"Pedido-{p.Id}-alumno-{op.Alumno}.pdf" : $"Pedido-{p.Id}-{nombreArchivo}.pdf";
+            var nombreArchivo = ParaArchivo(p.NombreLista ?? "pedido");
+            var nombreAlumno = op.Alumno.HasValue ? ParaArchivo(hojas.FirstOrDefault()?.Alumno ?? "") : "";
+            var archivo = !op.Alumno.HasValue ? $"Pedido-{p.Id}-{nombreArchivo}.pdf"
+                        : nombreAlumno.Length > 0 ? $"Lista-{nombreAlumno}-{nombreArchivo}.pdf"
+                        : $"Pedido-{p.Id}-alumno-{op.Alumno}.pdf";
             return (doc, archivo);
+        }
+
+        /// <summary>Texto apto para nombre de archivo: sin acentos ni simbolos, hasta 50 caracteres.</summary>
+        private static string ParaArchivo(string texto)
+        {
+            var sinAcentos = string.Concat(texto.Normalize(System.Text.NormalizationForm.FormD)
+                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+            var r = new string(sinAcentos.Select(c => (c < 128 && char.IsLetterOrDigit(c)) ? c : '-').ToArray());
+            while (r.Contains("--")) r = r.Replace("--", "-");
+            r = r.Trim('-');
+            return r.Length > 50 ? r[..50].Trim('-') : r;
         }
 
         // ---------------- Hoja de cada alumno ----------------
@@ -179,6 +193,27 @@ namespace Librerias.Utilidades
                  .AlignCenter().AlignMiddle().Image(l.Imagen).FitArea();
             else
                 c.Width(mm, Unit.Millimetre).Height(mm, Unit.Millimetre).CornerRadius(mm / 2, Unit.Millimetre).Image(l.Imagen).FitArea();
+        }
+
+        /// <summary>
+        /// Letra y espacio entre renglones para que la lista de un alumno entre en una A4.
+        /// Se elige el tamaño mas grande que entra en el lugar libre de la hoja (unos 470 pt de alto
+        /// para los renglones); si ni con la letra mas chica entra en una columna, va en dos.
+        /// </summary>
+        /// <param name="reservado">Alto (pt) que ocupan otras cosas de la hoja, como las indicaciones de la docente.</param>
+        private static (float Letra, float Relleno, bool DosColumnas) TamanioLista(int renglones, float reservado = 0)
+        {
+            // Medido en la hoja real: ~480 pt libres para la tabla. Se deja al menos lugar para unos renglones.
+            float alto = Math.Max(470f - reservado, 200f);
+            var tamanios = new (float Letra, float Relleno)[] { (10.5f, 5f), (10f, 4f), (9.5f, 3.5f), (9f, 3f), (8.5f, 2.5f), (8f, 2f), (7.5f, 1.5f) };
+            float AltoRenglon((float Letra, float Relleno) t) => t.Letra * 1.2f + 2 * t.Relleno + 0.5f;
+            foreach (var t in tamanios)
+                if (renglones * AltoRenglon(t) <= alto) return (t.Letra, t.Relleno, false);
+            // Dos columnas: la letra mas grande que entra, hasta 8.5 porque las columnas son angostas.
+            int porColumna = (renglones + 1) / 2;
+            foreach (var t in tamanios.Where(t => t.Letra <= 8.5f))
+                if (porColumna * AltoRenglon(t) <= alto) return (t.Letra, t.Relleno, true);
+            return (7.5f, 1.5f, true);   // listas enormes: ScaleToFit termina de achicar
         }
 
         private static void PaginaAlumno(PageDescriptor page, Pedido p, string docente, Hoja h, string svg, string color, Logo logoEnc)
@@ -216,46 +251,92 @@ namespace Librerias.Utilidades
                         c.Item().Text(string.IsNullOrWhiteSpace(valor) ? "—" : valor).FontSize(10).SemiBold();
                     });
                     Dato("Escuela", p.NombreEscuela);
-                    Dato("Salita / grado", p.NombreSalita);
+                    Dato("Aula / grado", p.NombreSalita);
                     Dato("Docente", docente);
                 });
 
                 col.Item().PaddingTop(5, Unit.Millimetre).Row(row =>
                 {
                     row.AutoItem().AlignBottom().Text("Nombre:").FontSize(11).Bold().FontColor(color);
-                    row.RelativeItem().PaddingLeft(3).BorderBottom(1).BorderColor("#9ca3af").Height(16);
+                    if (string.IsNullOrWhiteSpace(h.Alumno))
+                        row.RelativeItem().PaddingLeft(3).BorderBottom(1).BorderColor("#9ca3af").Height(16);
+                    else
+                        row.RelativeItem().PaddingLeft(4).BorderBottom(1).BorderColor("#9ca3af").AlignBottom()
+                           .Text(h.Alumno).FontSize(14).Bold().FontColor("#1f2937");
                 });
 
-                col.Item().PaddingTop(6, Unit.Millimetre).Table(table =>
+                // La lista tiene que entrar siempre en UNA hoja A4: con muchos articulos se achica
+                // la letra y el espacio entre renglones; con muchisimos se arma en dos columnas.
+                // ScaleToFit es la red de seguridad: si igual no entra, escala todo el bloque.
+                int n = h.Lineas.Count;
+                // Indicaciones generales de la docente (las observaciones): van en todas las hojas.
+                var indicaciones = string.IsNullOrWhiteSpace(p.Observaciones) ? null : p.Observaciones.Trim();
+                float altoIndicaciones = 0;
+                if (indicaciones != null)
                 {
-                    table.ColumnsDefinition(c =>
-                    {
-                        c.ConstantColumn(24);
-                        c.ConstantColumn(46);
-                        c.RelativeColumn();
-                    });
-                    table.Header(hd =>
-                    {
-                        IContainer Celda(IContainer c) => c.Background(color).PaddingVertical(5).PaddingHorizontal(4);
-                        hd.Cell().Element(Celda).Text("");
-                        hd.Cell().Element(Celda).AlignCenter().Text("CANT.").FontSize(8).Bold().FontColor(Colors.White);
-                        hd.Cell().Element(Celda).Text("ARTÍCULO").FontSize(8).Bold().FontColor(Colors.White);
-                    });
-                    int i = 0;
-                    foreach (var l in h.Lineas)
-                    {
-                        var fondo = i++ % 2 == 0 ? "#ffffff" : "#f6f7f9";
-                        IContainer Celda(IContainer c) => c.Background(fondo).BorderBottom(0.5f).BorderColor("#e5e7eb").PaddingVertical(5).PaddingHorizontal(4);
-                        table.Cell().Element(Celda).AlignMiddle().AlignCenter().Width(10).Height(10).Border(1).BorderColor("#9ca3af");
-                        table.Cell().Element(Celda).AlignMiddle().AlignCenter().Text(l.Cantidad.ToString()).FontSize(11).Bold().FontColor(color);
-                        table.Cell().Element(Celda).AlignMiddle().Text(l.Descripcion).FontSize(10.5f);
-                    }
-                });
+                    // Estimacion: ~105 caracteres por renglon a 9 pt, mas titulo y margenes.
+                    int renglonesTexto = indicaciones.Replace("\r", "").Split('\n').Sum(l => Math.Max(1, (int)Math.Ceiling(l.Length / 105.0)));
+                    altoIndicaciones = 34 + renglonesTexto * 12.5f;
+                }
+                var (letra, relleno, dosColumnas) = TamanioLista(n, altoIndicaciones);
+                int porColumna = dosColumnas ? (n + 1) / 2 : n;
 
-                col.Item().PaddingTop(4, Unit.Millimetre).AlignRight().Text(t =>
+                void Tabla(IContainer cont, IEnumerable<Linea> lineas)
                 {
-                    t.Span("Total de útiles: ").FontSize(9).FontColor("#6b7280");
-                    t.Span(h.Unidades.ToString()).FontSize(9).Bold().FontColor(color);
+                    cont.Table(table =>
+                    {
+                        table.ColumnsDefinition(c =>
+                        {
+                            c.ConstantColumn(dosColumnas ? 18 : 24);
+                            c.ConstantColumn(dosColumnas ? 32 : 46);
+                            c.RelativeColumn();
+                        });
+                        table.Header(hd =>
+                        {
+                            IContainer Celda(IContainer c) => c.Background(color).PaddingVertical(Math.Max(relleno, 2.5f)).PaddingHorizontal(4);
+                            hd.Cell().Element(Celda).Text("");
+                            hd.Cell().Element(Celda).AlignCenter().Text("CANT.").FontSize(8).Bold().FontColor(Colors.White);
+                            hd.Cell().Element(Celda).Text("ARTÍCULO").FontSize(8).Bold().FontColor(Colors.White);
+                        });
+                        int i = 0;
+                        foreach (var l in lineas)
+                        {
+                            var fondo = i++ % 2 == 0 ? "#ffffff" : "#f6f7f9";
+                            IContainer Celda(IContainer c) => c.Background(fondo).BorderBottom(0.5f).BorderColor("#e5e7eb").PaddingVertical(relleno).PaddingHorizontal(4);
+                            var caja = Math.Min(10f, letra);
+                            table.Cell().Element(Celda).AlignMiddle().AlignCenter().Width(caja).Height(caja).Border(1).BorderColor("#9ca3af");
+                            table.Cell().Element(Celda).AlignMiddle().AlignCenter().Text(l.Cantidad.ToString()).FontSize(letra + 0.5f).Bold().FontColor(color);
+                            table.Cell().Element(Celda).AlignMiddle().Text(l.Descripcion).FontSize(letra);
+                        }
+                    });
+                }
+
+                col.Item().PaddingTop((n <= 22 ? 6 : 3), Unit.Millimetre).ScaleToFit().Column(bloque =>
+                {
+                    if (dosColumnas)
+                        bloque.Item().Row(r =>
+                        {
+                            r.RelativeItem().Element(c => Tabla(c, h.Lineas.Take(porColumna)));
+                            r.ConstantItem(4, Unit.Millimetre);
+                            r.RelativeItem().Element(c => Tabla(c, h.Lineas.Skip(porColumna)));
+                        });
+                    else
+                        bloque.Item().Element(c => Tabla(c, h.Lineas));
+
+                    bloque.Item().PaddingTop((n <= 22 ? 4 : 2), Unit.Millimetre).AlignRight().Text(t =>
+                    {
+                        t.Span("Total de útiles: ").FontSize(9).FontColor("#6b7280");
+                        t.Span(h.Unidades.ToString()).FontSize(9).Bold().FontColor(color);
+                    });
+
+                    if (indicaciones != null)
+                        bloque.Item().PaddingTop(4, Unit.Millimetre)
+                            .Background("#ffffff").Border(1).BorderColor(color).CornerRadius(8)
+                            .PaddingVertical(6).PaddingHorizontal(9).Column(c =>
+                            {
+                                c.Item().Text("INDICACIONES DE LA DOCENTE").FontSize(7.5f).Bold().FontColor(color).LetterSpacing(0.05f);
+                                c.Item().PaddingTop(2).Text(indicaciones).FontSize(9).LineHeight(1.2f).FontColor("#374151");
+                            });
                 });
             });
 
@@ -305,7 +386,7 @@ namespace Librerias.Utilidades
                         c.Item().Text(string.IsNullOrWhiteSpace(valor) ? "—" : valor).SemiBold();
                     });
                     Dato("Escuela", p.NombreEscuela);
-                    Dato("Salita / grado", p.NombreSalita);
+                    Dato("Aula / grado", p.NombreSalita);
                     Dato("Docente", docente);
                     Dato("Alumnos", p.CantidadAlumnos.ToString());
                     Dato("Nenes / nenas", nenes.HasValue ? $"{nenes} nenes · {p.CantidadAlumnos - nenes} nenas" : "Sin indicar");
@@ -315,7 +396,7 @@ namespace Librerias.Utilidades
                 if (!string.IsNullOrWhiteSpace(p.Observaciones))
                     col.Item().PaddingBottom(4, Unit.Millimetre).Background("#fff5eb").Padding(8).Text(t =>
                     {
-                        t.Span("Observaciones: ").Bold();
+                        t.Span("Indicaciones para las familias: ").Bold();
                         t.Span(p.Observaciones);
                     });
 
@@ -349,7 +430,7 @@ namespace Librerias.Utilidades
                             table.Cell().Padding(2).Border(0.5f).BorderColor("#e5e7eb").Background(h.EsNene ? "#eff6ff" : "#fdf2f8")
                                 .PaddingVertical(4).PaddingHorizontal(6).Row(r =>
                                 {
-                                    r.RelativeItem().Text($"{(h.EsNene ? "Nene" : "Nena")} {h.Numero}").SemiBold();
+                                    r.RelativeItem().Text(string.IsNullOrWhiteSpace(h.Alumno) ? $"{(h.EsNene ? "Nene" : "Nena")} {h.Numero}" : $"{h.Numero}. {h.Alumno}").SemiBold().ClampLines(1);
                                     r.AutoItem().Text($"{h.Unidades} {(h.Unidades == 1 ? "útil" : "útiles")}");
                                 });
                     });

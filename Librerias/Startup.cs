@@ -159,6 +159,9 @@ namespace Librerias
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env) {
+            // Crea las tablas nuevas si faltan (por ejemplo, la de alumnos de cada lista).
+            Utilidades.Esquema.Actualizar(app.ApplicationServices);
+
             // Detras del proxy de Render/Docker: tomar el esquema https real.
             var fwd = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto };
             fwd.KnownIPNetworks.Clear();

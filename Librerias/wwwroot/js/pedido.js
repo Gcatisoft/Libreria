@@ -267,7 +267,32 @@
                     <button type="button" data-mas="${e(a.c)}" aria-label="Agregar uno de ${e(a.n)}"><i class="fa-solid fa-plus"></i></button>
                 </div>`;
     }
-    function tarjeta(a, n, { pedidoId = 0, vista = "grilla" } = {}) {
+    /**
+     * Atajos "1 x niño" / "2 x niño": la cantidad total sale de los alumnos del grupo.
+     * alumnos = 0 si todavia no se sabe (al tocar, la pagina lo pregunta).
+     */
+    function atajosPorAlumno(a, n, alumnos) {
+        if (!(a.p > 0) || alumnos == null) return "";
+        return `<div class="por-alumno" role="group" aria-label="Cantidad por alumno">${[1, 2].map(k => {
+            const total = alumnos * k, activo = alumnos > 0 && n === total;
+            return `<button type="button" class="${activo ? "activo" : ""}" data-por-alumno="${k}" data-codigo="${e(a.c)}" aria-pressed="${activo}"
+                title="${alumnos ? `${k} por alumno: ${total} en total` : `${k} por alumno (te preguntamos cuántos alumnos son)`}">
+                ${activo ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-children"></i>'} ${k} x niño${alumnos ? `<small>${total}</small>` : ""}</button>`;
+        }).join("")}</div>`;
+    }
+    /** Pregunta cuántos alumnos tiene el grupo. Devuelve el número, o 0 si cancela. */
+    async function pedirAlumnos(actual) {
+        const r = await Swal.fire({
+            title: "¿Cuántos alumnos son?",
+            html: '<p class="small text-muted mb-0">Con este número calculamos las cantidades "x niño". Queda guardado en tu pedido y lo podés cambiar cuando quieras.</p>',
+            input: "number", inputValue: actual || "",
+            inputAttributes: { min: 1, max: 500, step: 1, inputmode: "numeric", placeholder: "Ej: 25" },
+            showCancelButton: true, confirmButtonText: "Guardar", cancelButtonText: "Cancelar", reverseButtons: true,
+            inputValidator: v => (Number.isInteger(+v) && +v >= 1 && +v <= 500) ? null : "Escribí un número entre 1 y 500"
+        });
+        return r.isConfirmed ? +r.value : 0;
+    }
+    function tarjeta(a, n, { pedidoId = 0, vista = "grilla", alumnos = null } = {}) {
         const img = a.img ? e(a.img) : SIN_IMG;
         const url = urlProducto(a, pedidoId);
         const precio = a.p > 0 ? App.money(a.p) : '<span class="text-muted small">Consultar precio</span>';
@@ -280,7 +305,7 @@
                     <div class="pr-meta">Cód. ${e(a.c)}${n ? ` · <b class="text-brand">${n} en el pedido</b>` : ""}</div>
                     <div class="pr-price">${precio}</div>
                 </div>
-                <div class="pr-action">${controlCantidad(a, n, true)}</div>
+                <div class="pr-action">${controlCantidad(a, n, true)}${atajosPorAlumno(a, n, alumnos)}</div>
             </div>`;
         }
         return `<div class="product ${n ? "in-cart" : ""}" data-card="${e(a.c)}">
@@ -292,6 +317,7 @@
                 <div class="code">Cód. ${e(a.c)}</div>
                 <div class="price mt-auto">${precio}</div>
                 ${controlCantidad(a, n, false)}
+                ${atajosPorAlumno(a, n, alumnos)}
             </div>
         </div>`;
     }
@@ -328,7 +354,7 @@
         </div>`;
     }
 
-    window.Pedido = { Carrito, Prefs, aplicarLetra, conHistorial, modalConAtras, zoom, tarjeta, controlCantidad, urlProducto, paginador, SIN_IMG };
+    window.Pedido = { Carrito, Prefs, aplicarLetra, conHistorial, modalConAtras, zoom, tarjeta, controlCantidad, urlProducto, paginador, pedirAlumnos, SIN_IMG };
 
     // Lupa de cualquier tarjeta o foto marcada con data-zoom.
     document.addEventListener("click", ev => {

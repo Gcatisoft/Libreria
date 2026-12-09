@@ -25,6 +25,7 @@ namespace Librerias.Models
         public virtual DbSet<PedidoDetalle> PedidoDetalles { get; set; }
         public DbSet<Alumno> Alumnos { get; set; }
         public DbSet<PedidoAlumnos> PedidoAlumnos { get; set; }
+        public DbSet<AlumnoContacto> AlumnosContacto { get; set; }
 
 
          

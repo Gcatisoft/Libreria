@@ -173,7 +173,7 @@ namespace Librerias.Pages.Reportes
                 case "pedidos":
                 {
                     var unidades = await UnidadesPorPedidoAsync(pedidos);
-                    var filas = new List<object[]> { new object[] { "N° pedido", "Fecha", "Lista", "Escuela", "Salita", "Docente", "Email docente", "Alumnos", "Nenes", "Útiles", "Importe", "Observaciones" } };
+                    var filas = new List<object[]> { new object[] { "N° pedido", "Fecha", "Lista", "Escuela", "Aula / grado", "Docente", "Email docente", "Alumnos", "Nenes", "Útiles", "Importe", "Observaciones" } };
                     filas.AddRange(pedidos.Select(p => new object[] { p.Id, p.Fecha, p.NombreLista, p.NombreEscuela, p.NombreSalita, NombreDocente(p), p.Usuarios?.Email,
                         p.CantidadAlumnos, p.CantidadNenes, unidades.GetValueOrDefault(p.Id), p.ImporteTotal, p.Observaciones }));
                     return ArchivoCsv("pedidos", filas);
@@ -198,7 +198,7 @@ namespace Librerias.Pages.Reportes
                     var nombres = articulos.ToDictionary(a => a.Codigo, a => a.Descripcion);
                     var det = await _context.PedidoDetalles.AsNoTracking().Where(d => ids.Contains(d.IdPedido)).ToListAsync();
                     var porId = pedidos.ToDictionary(p => p.Id);
-                    var filas = new List<object[]> { new object[] { "N° pedido", "Fecha", "Escuela", "Salita", "Docente", "Código", "Artículo", "Cantidad", "Precio", "Subtotal" } };
+                    var filas = new List<object[]> { new object[] { "N° pedido", "Fecha", "Escuela", "Aula / grado", "Docente", "Código", "Artículo", "Cantidad", "Precio", "Subtotal" } };
                     filas.AddRange(det.OrderBy(d => d.IdPedido).ThenBy(d => nombres.GetValueOrDefault(d.CodigoArticulo)).Select(d =>
                     {
                         var p = porId[d.IdPedido];

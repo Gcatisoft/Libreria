@@ -11,9 +11,9 @@
 <div class="card-x hero mb-3">
     <img src="~/image/logo.png" alt="Lista Express" class="hero-logo" width="150" height="94" />
     <div class="min-w-0 flex-fill">
-        <div class="hero-kicker">Del Norte · Librerías y Jugueterías</div>
+        <div class="hero-kicker">Listas Escolares</div>
         <h1>@saludo, @nombre 👋</h1>
-        <p>@(Model.EsAdmin ? "Este es el resumen general del sistema." : "Desde acá armás y seguís las listas de útiles de tus salitas.")</p>
+        <p>@(Model.EsAdmin ? "Este es el resumen general del sistema." : "Desde acá armás y seguís las listas de útiles de tus aulas.")</p>
     </div>
     <a asp-page="/Listas/Create" class="btn btn-brand btn-lg d-none d-md-inline-flex align-items-center"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
 </div>
@@ -154,8 +154,8 @@
             <div class="modal-body">
                 <ol class="pl-3 mb-0">
                     <li class="mb-2"><b>Elegí los artículos.</b> Buscalos por nombre o por categoría y tocá <i>Agregar</i>.</li>
-                    <li class="mb-2"><b>Indicá cantidades totales</b> para toda la salita (por ejemplo, 25 lápices para 25 alumnos).</li>
-                    <li class="mb-2"><b>Completá los datos:</b> nombre de la lista, escuela, salita y cantidad de alumnos.</li>
+                    <li class="mb-2"><b>Indicá cantidades totales</b> para todos los alumnos (por ejemplo, 25 lápices para 25 alumnos).</li>
+                    <li class="mb-2"><b>Completá los datos:</b> nombre de la lista, escuela, aula o grado y cantidad de alumnos.</li>
                     <li><b>Confirmá.</b> El sistema reparte los artículos entre los alumnos y podés imprimir una hoja por alumno para entregar a las familias.</li>
                 </ol>
             </div>

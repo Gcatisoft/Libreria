@@ -237,6 +237,11 @@
             preparar(id, alumnos, nenes, "");
             return calcular(st, pedido.alumnos)[numero - 1].g;
         },
+        /** Dibujo de cada hoja ("e3,a1,...") segun lo elegido para ese pedido. */
+        hojas(id, alumnos, nenes) {
+            preparar(id, alumnos, nenes, "");
+            return textoHojas(calcular(st, pedido.alumnos));
+        },
         /** Al confirmar un pedido con otra cantidad de nenes se olvidan las elecciones viejas. */
         olvidar(id) { try { localStorage.removeItem(claveEstado(id)); } catch { } }
     };

@@ -14,7 +14,7 @@
 <div class="page-head">
     <div>
         <h1>@(Model.EsEdicion ? "Editar: " + Model.Pedido.nombreLista : "Armá tu lista de útiles")</h1>
-        <p id="ayudaPaso">Elegí los artículos y las cantidades <b>totales</b> para toda la salita. Después completás los datos de la lista.</p>
+        <p id="ayudaPaso">Elegí los artículos y las cantidades <b>totales</b> para todos los alumnos. Después completás los datos de la lista.</p>
     </div>
     <div class="stepper mb-0">
         <div class="step active" id="step1"><span class="num">1</span> Artículos</div>
@@ -32,7 +32,7 @@
                 <b>¿Cómo armo el pedido?</b>
                 <ol class="tip-steps">
                     <li><span class="n">1</span> Buscá un artículo o tocá una categoría.</li>
-                    <li><span class="n">2</span> Tocá <b>Agregar</b> y elegí la cantidad total para la salita.</li>
+                    <li><span class="n">2</span> Tocá <b>Agregar</b> y elegí la cantidad total para todos los alumnos.</li>
                     <li><span class="n">3</span> Cuando termines, tocá <b>Continuar</b> abajo.</li>
                 </ol>
                 <div class="small text-muted mb-2"><i class="fa-solid fa-floppy-disk mr-1"></i>Tu pedido se guarda solo en este dispositivo: podés cerrar y seguir después.</div>
@@ -60,7 +60,10 @@
             </div>
             <div class="card-x-body pt-3">
                 <div class="results-bar">
-                    <span class="small text-muted" id="contador" aria-live="polite"></span>
+                    <div class="d-flex align-items-center flex-wrap" style="gap:.5rem">
+                        <span class="small text-muted" id="contador" aria-live="polite"></span>
+                        <button type="button" class="grupo-chip" id="grupoChip"></button>
+                    </div>
                     <div class="tools">
                         <select class="custom-select d-none d-md-block" id="ordenRapido" aria-label="Ordenar">
                             <option value="nombre">Nombre (A → Z)</option>
@@ -132,6 +135,7 @@
                         <label for="cantidadAlumnos" class="req">Cantidad de alumnos</label>
                         <input id="cantidadAlumnos" type="number" min="1" max="500" inputmode="numeric" class="form-control" placeholder="Ej: 25" />
                         <div class="invalid-feedback">Entre 1 y 500.</div>
+                        <div class="form-hint d-none" id="ayudaCantidad"><i class="fa-solid fa-users mr-1"></i>Sale de la lista de alumnos.</div>
                     </div>
                     <div class="form-group col-6">
                         <label for="cantidadNenes">¿Cuántos son nenes?</label>
@@ -147,9 +151,29 @@
                         <div class="invalid-feedback">Ingresá la escuela.</div>
                     </div>
                     <div class="form-group col-sm-6">
-                        <label for="salita" class="req">Salita / grado</label>
-                        <input id="salita" class="form-control" maxlength="150" placeholder="Ej: Sala Celeste" />
-                        <div class="invalid-feedback">Ingresá la salita o grado.</div>
+                        <label for="salita" class="req">Aula / grado / sala</label>
+                        <input id="salita" class="form-control" maxlength="150" placeholder="Ej: 3° B, Sala Celeste, 1° año" />
+                        <div class="invalid-feedback">Ingresá el aula, grado o sala.</div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Alumnos <span class="text-muted fw-400">(opcional)</span></label>
+                    <input type="file" id="alumnosArchivo" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="d-none" />
+                    <div class="alumnos-caja" id="alumnosCaja">
+                        <div class="d-flex align-items-start" style="gap:.75rem">
+                            <i class="fa-solid fa-users text-brand mt-1" style="font-size:1.3rem"></i>
+                            <div class="small min-w-0" id="alumnosTexto">
+                                Cargá los nombres y <b>cada hoja sale con el nombre del alumno</b>. Si agregás el mail o el WhatsApp de la familia, después le mandás su lista desde acá.
+                            </div>
+                        </div>
+                        <div class="alumnos-acciones">
+                            <button type="button" class="btn btn-sm btn-light-x" id="alumnosSubir"><i class="fa-solid fa-file-excel mr-1" style="color:#16a34a"></i>Subir planilla</button>
+                            <button type="button" class="btn btn-sm btn-light-x" id="alumnosPegar"><i class="fa-regular fa-paste mr-1"></i>Pegar lista</button>
+                            <button type="button" class="btn btn-sm btn-light-x" id="alumnosAgregar"><i class="fa-solid fa-plus mr-1"></i>Agregar a mano</button>
+                            <a class="btn btn-sm btn-link px-1" id="alumnosModelo" href="#"><i class="fa-solid fa-download mr-1"></i>Planilla modelo</a>
+                            <button type="button" class="btn btn-sm btn-light-x text-danger d-none ml-auto" id="alumnosQuitar"><i class="fa-solid fa-trash-can mr-1"></i>Quitar lista</button>
+                        </div>
+                        <div class="alumnos-lista d-none" id="alumnosLista"></div>
                     </div>
                 </div>
                 <div class="form-group">
@@ -181,8 +205,9 @@
                     }
                 </div>
                 <div class="form-group mb-0">
-                    <label for="observaciones">Observaciones</label>
-                    <textarea id="observaciones" class="form-control" rows="3" maxlength="2000" placeholder="Opcional: aclaraciones para la librería"></textarea>
+                    <label for="observaciones">Indicaciones para las familias <span class="text-muted fw-400">(opcional)</span></label>
+                    <textarea id="observaciones" class="form-control" rows="3" maxlength="2000" placeholder="Ej: Todos los útiles con nombre. Traer los materiales la primera semana de clases."></textarea>
+                    <div class="form-hint"><i class="fa-solid fa-file-lines mr-1"></i>Aparecen en la hoja de cada alumno, debajo de la lista de útiles.</div>
                 </div>
             </div>
         </div>
@@ -245,6 +270,33 @@
             <div class="modal-footer flex-nowrap">
                 <button type="button" class="btn btn-light-x" id="filtrosLimpiar">Limpiar</button>
                 <button type="button" class="btn btn-brand flex-fill btn-lg" data-dismiss="modal" id="filtrosVer">Ver artículos</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pegar lista de alumnos -->
+<div class="modal fade" id="modalPegar" tabindex="-1" role="dialog" aria-hidden="true" aria-labelledby="pegarTitulo">
+    <div class="modal-dialog modal-dialog-centered modal-sheet" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="pegarTitulo"><i class="fa-regular fa-paste text-brand mr-2"></i>Pegar lista de alumnos</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Un alumno por renglón. Podés copiar las columnas desde Excel o Google Sheets, o escribir separando con punto y coma:</p>
+                <pre class="small bg-light p-2 rounded mb-2">Martina Gómez; familia.gomez@gmail.com; 11 2345 6789
+Joaquín Pérez; ; 351 456 7890
+Sofía Díaz</pre>
+                <textarea id="pegarTexto" class="form-control" rows="9" placeholder="Pegá o escribí acá la lista"></textarea>
+                <div class="custom-control custom-checkbox mt-2 d-none" id="pegarReemplazarCaja">
+                    <input type="checkbox" class="custom-control-input" id="pegarReemplazar" checked />
+                    <label class="custom-control-label" for="pegarReemplazar">Reemplazar la lista actual (si no, se agregan al final)</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light-x" data-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-brand" id="pegarListo"><i class="fa-solid fa-check mr-1"></i>Cargar alumnos</button>
             </div>
         </div>
     </div>
@@ -345,6 +397,163 @@
             ["dragleave", "drop"].forEach(t => cajaLogo.addEventListener(t, () => cajaLogo.classList.remove("drag")));
             cajaLogo.addEventListener("drop", ev => { ev.preventDefault(); subirLogo(ev.dataTransfer.files[0]); });
 
+            // ---------- Alumnos (opcional): nombre en cada hoja y contacto de la familia ----------
+            let alumnos = [];   // [{ nombre, email, whatsapp }] en el orden de las hojas
+            const normAlumno = x => ({
+                nombre: String(x.nombre ?? x.Nombre ?? "").trim(),
+                email: String(x.email ?? x.Email ?? "").trim(),
+                whatsapp: String(x.whatsapp ?? x.Whatsapp ?? "").trim()
+            });
+            const MAIL_OK = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;   // en Razor "@@" se escribe como una arroba
+
+            function ponerAlumnos(lista, enfocarUltimo) {
+                alumnos = (lista || []).map(normAlumno);
+                renderAlumnos(enfocarUltimo);
+                sincronizarCantidad();
+                guardarBorrador();
+            }
+            function sincronizarCantidad() {
+                const inp = document.getElementById("cantidadAlumnos");
+                const hay = alumnos.length > 0;
+                if (hay) { inp.value = alumnos.length; inp.classList.remove("is-invalid"); }
+                inp.readOnly = hay;
+                document.getElementById("ayudaCantidad").classList.toggle("d-none", !hay);
+                renderCarrito();
+                if (typeof f !== "undefined") renderGrilla();
+            }
+            function textoAlumnos() {
+                const el = document.getElementById("alumnosTexto");
+                if (!alumnos.length) {
+                    el.innerHTML = 'Cargá los nombres y <b>cada hoja sale con el nombre del alumno</b>. Si agregás el mail o el WhatsApp de la familia, después le mandás su lista desde acá.';
+                    return;
+                }
+                const mail = alumnos.filter(a => a.email).length, wsp = alumnos.filter(a => a.whatsapp).length;
+                el.innerHTML = `<b>${alumnos.length} ${alumnos.length === 1 ? "alumno" : "alumnos"}</b> · ${mail} con mail · ${wsp} con WhatsApp.
+                    <span class="text-muted">Cada hoja del PDF sale con el nombre, en este orden.</span>`;
+            }
+            function renderAlumnos(enfocarUltimo) {
+                const hay = alumnos.length > 0;
+                document.getElementById("alumnosCaja").classList.toggle("con-lista", hay);
+                document.getElementById("alumnosQuitar").classList.toggle("d-none", !hay);
+                const lista = document.getElementById("alumnosLista");
+                lista.classList.toggle("d-none", !hay);
+                lista.innerHTML = !hay ? "" : `<div class="alumno-fila titulos"><span>N°</span><span>Nombre y apellido</span><span>Mail de la familia</span><span>WhatsApp</span><span></span></div>` +
+                    alumnos.map((a, i) => `<div class="alumno-fila">
+                        <span class="num">${i + 1}</span>
+                        <input class="form-control" data-i="${i}" data-a="nombre" value="${e(a.nombre)}" maxlength="150" placeholder="Nombre" aria-label="Nombre del alumno ${i + 1}">
+                        <button type="button" class="quitar d-sm-none" data-quitar-alumno="${i}" aria-label="Quitar alumno ${i + 1}"><i class="fa-solid fa-xmark"></i></button>
+                        <input class="form-control" type="email" data-i="${i}" data-a="email" value="${e(a.email)}" maxlength="150" placeholder="Mail (opcional)" aria-label="Mail de la familia del alumno ${i + 1}">
+                        <input class="form-control" type="tel" data-i="${i}" data-a="whatsapp" value="${e(a.whatsapp)}" maxlength="30" placeholder="WhatsApp (opcional)" aria-label="WhatsApp de la familia del alumno ${i + 1}">
+                        <button type="button" class="quitar d-none d-sm-block" data-quitar-alumno="${i}" aria-label="Quitar alumno ${i + 1}"><i class="fa-solid fa-xmark"></i></button>
+                    </div>`).join("");
+                textoAlumnos();
+                if (enfocarUltimo && hay) {
+                    const ult = lista.querySelector(`[data-i="${alumnos.length - 1}"][data-a="nombre"]`);
+                    ult.focus();
+                    lista.scrollTop = lista.scrollHeight;
+                }
+            }
+            /** Valida la lista antes de guardar; marca los campos con error. */
+            function alumnosValidos() {
+                let primero = null;
+                document.querySelectorAll("#alumnosLista [data-a]").forEach(inp => {
+                    const a = alumnos[+inp.dataset.i], k = inp.dataset.a;
+                    const ok = k === "nombre" ? a.nombre.length > 0
+                        : k === "email" ? (!a.email || MAIL_OK.test(a.email))
+                        : (!a.whatsapp || a.whatsapp.replace(/\D/g, "").length >= 8);
+                    inp.classList.toggle("is-invalid", !ok);
+                    if (!ok && !primero) primero = inp;
+                });
+                if (primero) { primero.focus(); App.toast("Revisá los datos marcados en la lista de alumnos", "warning"); }
+                return !primero;
+            }
+
+            async function importarAlumnos(archivo, agregar, sinConfirmar) {
+                const btn = document.getElementById("alumnosSubir");
+                const antes = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm mr-1"></span>Leyendo...';
+                try {
+                    const fd = new FormData();
+                    fd.append("archivo", archivo);
+                    const r = await App.api("api/pedidos/alumnos/importar", { method: "POST", body: fd });
+                    const nuevos = r.alumnos.map(normAlumno);
+                    if (!agregar && !sinConfirmar && alumnos.length) {
+                        const ok = await App.confirm({ title: "¿Reemplazar la lista?", text: `Ya cargaste ${alumnos.length} alumnos. Se van a reemplazar por los ${nuevos.length} de la planilla.`, confirmText: "Sí, reemplazar" });
+                        if (!ok) return false;
+                    }
+                    ponerAlumnos(agregar ? alumnos.concat(nuevos) : nuevos);
+                    App.toast(`Se cargaron ${nuevos.length} ${nuevos.length === 1 ? "alumno" : "alumnos"}`);
+                    return true;
+                } catch (ex) {
+                    App.error(ex.message, "No se pudo leer la lista");
+                    return false;
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = antes;
+                    document.getElementById("alumnosArchivo").value = "";
+                }
+            }
+
+            document.getElementById("alumnosModelo").href = App.url("api/pedidos/alumnos/plantilla");
+            document.getElementById("alumnosSubir").addEventListener("click", () => document.getElementById("alumnosArchivo").click());
+            document.getElementById("alumnosArchivo").addEventListener("change", ev => ev.target.files[0] && importarAlumnos(ev.target.files[0], false));
+            document.getElementById("alumnosAgregar").addEventListener("click", () => {
+                alumnos.push({ nombre: "", email: "", whatsapp: "" });
+                renderAlumnos(true);
+                sincronizarCantidad();
+            });
+            document.getElementById("alumnosQuitar").addEventListener("click", async () => {
+                const ok = await App.confirm({ title: "¿Quitar la lista de alumnos?", text: "Las hojas van a salir con el renglón para escribir el nombre a mano.", confirmText: "Sí, quitar", danger: true });
+                if (ok) { ponerAlumnos([]); document.getElementById("cantidadAlumnos").focus(); }
+            });
+            document.getElementById("alumnosPegar").addEventListener("click", () => {
+                document.getElementById("pegarTexto").value = "";
+                document.getElementById("pegarReemplazarCaja").classList.toggle("d-none", alumnos.length === 0);
+                document.getElementById("pegarReemplazar").checked = true;
+                $("#modalPegar").modal("show");
+            });
+            $("#modalPegar").on("shown.bs.modal", () => document.getElementById("pegarTexto").focus());
+            if (window.Pedido) Pedido.modalConAtras("#modalPegar");
+            document.getElementById("pegarListo").addEventListener("click", async () => {
+                const texto = document.getElementById("pegarTexto").value;
+                if (!texto.trim()) { App.toast("Pegá o escribí al menos un alumno", "warning"); return; }
+                const agregar = alumnos.length > 0 && !document.getElementById("pegarReemplazar").checked;
+                // Se usa el mismo lector que las planillas (reconoce columnas tabuladas, ";" o ",").
+                const archivo = new File([texto], "lista.txt", { type: "text/plain" });
+                // Si dejó tildado "Reemplazar", ya lo confirmó: no se vuelve a preguntar.
+                if (await importarAlumnos(archivo, agregar, true)) $("#modalPegar").modal("hide");
+            });
+            const listaAlumnos = document.getElementById("alumnosLista");
+            listaAlumnos.addEventListener("input", ev => {
+                const t = ev.target;
+                if (!t.dataset.a) return;
+                alumnos[+t.dataset.i][t.dataset.a] = t.value.trim();
+                t.classList.remove("is-invalid");
+                textoAlumnos();
+                guardarBorrador();
+            });
+            listaAlumnos.addEventListener("keydown", ev => {
+                // Enter en el último WhatsApp agrega otro alumno, para cargar rápido a mano.
+                if (ev.key === "Enter" && ev.target.dataset.a) {
+                    ev.preventDefault();
+                    if (+ev.target.dataset.i === alumnos.length - 1) document.getElementById("alumnosAgregar").click();
+                    else { const sig = listaAlumnos.querySelector(`[data-i="${+ev.target.dataset.i + 1}"][data-a="${ev.target.dataset.a}"]`); if (sig) sig.focus(); }
+                }
+            });
+            listaAlumnos.addEventListener("click", ev => {
+                const b = ev.target.closest("[data-quitar-alumno]");
+                if (!b) return;
+                alumnos.splice(+b.dataset.quitarAlumno, 1);
+                renderAlumnos();
+                sincronizarCantidad();
+                guardarBorrador();
+            });
+            const cajaAlumnos = document.getElementById("alumnosCaja");
+            ["dragover", "dragenter"].forEach(t => cajaAlumnos.addEventListener(t, ev => { ev.preventDefault(); cajaAlumnos.classList.add("drag"); }));
+            ["dragleave", "drop"].forEach(t => cajaAlumnos.addEventListener(t, () => cajaAlumnos.classList.remove("drag")));
+            cajaAlumnos.addEventListener("drop", ev => { ev.preventDefault(); if (ev.dataTransfer.files[0]) importarAlumnos(ev.dataTransfer.files[0], false); });
+
             function guardarVista() {
                 const { vista, porPagina, ...resto } = f;
                 sessionStorage.setItem(CLAVE_VISTA, JSON.stringify(Object.assign(resto, { q: document.getElementById("buscar").value, y: window.scrollY })));
@@ -372,6 +581,7 @@
                 set("nombreLista", d.nombreLista); set("cantidadAlumnos", d.cantidadAlumnos); set("cantidadNenes", d.cantidadNenes);
                 set("escuela", d.nombreEscuela); set("salita", d.nombreSalita); set("observaciones", d.observaciones);
                 ponerLogo(d.logoEscuela || null);
+                ponerAlumnos(Array.isArray(d.alumnos) ? d.alumnos : []);
                 if (document.getElementById("docente")) set("docente", d.idUsuario || USUARIO);
                 guardarBorrador();   // así la ficha del producto encuentra el mismo carrito
 
@@ -388,11 +598,47 @@
             function set(id, v) { const el = document.getElementById(id); if (el && v != null) el.value = v; }
             function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
 
+            // ---------- Cantidad "x niño" ----------
+            /** Alumnos del grupo: los de la lista cargada o el número escrito; 0 si todavía no se sabe. */
+            function cantAlumnos() {
+                if (alumnos.length) return alumnos.length;
+                const n = parseInt(val("cantidadAlumnos"), 10);
+                return n >= 1 && n <= 500 ? n : 0;
+            }
+            function renderGrupo() {
+                const al = cantAlumnos(), chip = document.getElementById("grupoChip");
+                chip.classList.toggle("listo", al > 0);
+                chip.innerHTML = al
+                    ? `<i class="fa-solid fa-users"></i> Grupo de ${al} alumnos${alumnos.length ? "" : ' <span class="fw-400 text-muted">· cambiar</span>'}`
+                    : '<i class="fa-solid fa-users"></i> ¿Cuántos alumnos son?';
+                chip.title = alumnos.length ? "Sale de tu lista de alumnos" : "Para calcular las cantidades \"x niño\"";
+            }
+            /** Pregunta la cantidad de alumnos y la guarda en el pedido. */
+            async function definirAlumnos() {
+                if (alumnos.length) { App.toast("La cantidad sale de tu lista de alumnos (paso 2)", "info"); return alumnos.length; }
+                const n = await Pedido.pedirAlumnos(cantAlumnos());
+                if (!n) return 0;
+                document.getElementById("cantidadAlumnos").value = n;
+                document.getElementById("cantidadAlumnos").classList.remove("is-invalid");
+                guardarBorrador();
+                renderGrilla(); renderCarrito();
+                return n;
+            }
+            document.getElementById("grupoChip").addEventListener("click", definirAlumnos);
+            document.addEventListener("click", async ev => {
+                const b = ev.target.closest("[data-por-alumno]");
+                if (!b) return;
+                const codigo = b.dataset.codigo, k = +b.dataset.porAlumno;
+                const al = cantAlumnos() || await definirAlumnos();
+                if (al) setCantidad(codigo, al * k, true);
+            });
+
             function guardarBorrador() {
                 carrito.datos = {
                     nombreLista: val("nombreLista"), cantidadAlumnos: val("cantidadAlumnos"), cantidadNenes: val("cantidadNenes"), nombreEscuela: val("escuela"),
                     nombreSalita: val("salita"), observaciones: val("observaciones"), idUsuario: val("docente") || null,
-                    logoEscuela: logoEscuela
+                    logoEscuela: logoEscuela,
+                    alumnos: alumnos
                 };
                 carrito.guardar();
             }
@@ -522,7 +768,7 @@
                 const visibles = lista.slice(desde, desde + f.porPagina);
                 const grilla = document.getElementById("grilla");
                 grilla.classList.toggle("lista", f.vista === "lista");
-                grilla.innerHTML = visibles.map(a => Pedido.tarjeta(a, carrito.get(a.c), { pedidoId: PEDIDO_ID, vista: f.vista })).join("");
+                grilla.innerHTML = visibles.map(a => Pedido.tarjeta(a, carrito.get(a.c), { pedidoId: PEDIDO_ID, vista: f.vista, alumnos: cantAlumnos() })).join("");
                 document.getElementById("sinResultados").classList.toggle("d-none", lista.length > 0);
                 document.getElementById("sinResultadosTexto").textContent = f.cat && val("buscar")
                     ? `No hay "${val("buscar")}" en ${nombreCat(f.cat)}. Probá buscando en todas las categorías.`
@@ -543,7 +789,7 @@
                 const vieja = document.querySelector(`#grilla [data-card="${CSS.escape(codigo)}"]`);
                 if (!vieja) return;
                 const tmp = document.createElement("div");
-                tmp.innerHTML = Pedido.tarjeta(porCodigo.get(codigo), carrito.get(codigo), { pedidoId: PEDIDO_ID, vista: f.vista });
+                tmp.innerHTML = Pedido.tarjeta(porCodigo.get(codigo), carrito.get(codigo), { pedidoId: PEDIDO_ID, vista: f.vista, alumnos: cantAlumnos() });
                 vieja.replaceWith(tmp.firstElementChild);
             }
 
@@ -572,6 +818,7 @@
                 document.querySelectorAll("[data-cart-resumen]").forEach(el => el.textContent = carrito.size ? `${carrito.size} ${carrito.size === 1 ? "artículo" : "artículos"} · ${App.num(u)} unidades` : "Sin artículos");
                 document.querySelectorAll("[data-continuar]").forEach(b => b.disabled = carrito.size === 0);
                 document.querySelectorAll("[data-vaciar]").forEach(b => b.disabled = carrito.size === 0);
+                renderGrupo();
                 const alumnos = parseInt(val("cantidadAlumnos"), 10);
                 const nenes = val("cantidadNenes") === "" ? null : parseInt(val("cantidadNenes"), 10);
                 document.getElementById("ayudaNenes").innerHTML = alumnos > 0 && nenes !== null && nenes >= 0 && nenes <= alumnos
@@ -601,7 +848,7 @@
                 document.getElementById("step2").className = "step " + (n === 2 ? "active" : "");
                 document.querySelector("#step1 .num").innerHTML = n === 1 ? "1" : '<i class="fa-solid fa-check"></i>';
                 document.getElementById("ayudaPaso").innerHTML = n === 1
-                    ? "Elegí los artículos y las cantidades <b>totales</b> para toda la salita. Después completás los datos de la lista."
+                    ? "Elegí los artículos y las cantidades <b>totales</b> para todos los alumnos. Después completás los datos de la lista."
                     : "Completá los datos de la lista y revisá el resumen antes de confirmar.";
                 window.scrollTo({ top: 0, behavior: "smooth" });
                 if (n === 2) setTimeout(() => document.getElementById(val("nombreLista") ? "cantidadAlumnos" : "nombreLista").focus({ preventScroll: true }), 300);
@@ -670,11 +917,21 @@
             ["nombreLista", "cantidadAlumnos", "cantidadNenes", "escuela", "salita", "observaciones", "docente"].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                el.addEventListener("input", () => { el.classList.remove("is-invalid"); guardarBorrador(); if (id === "cantidadAlumnos" || id === "cantidadNenes") renderCarrito(); });
+                el.addEventListener("input", () => {
+                    el.classList.remove("is-invalid"); guardarBorrador();
+                    if (id === "cantidadAlumnos" || id === "cantidadNenes") renderCarrito();
+                    if (id === "cantidadAlumnos") renderGrilla();   // actualiza los totales "x niño"
+                });
             });
 
             // Cambios hechos en la ficha de un producto o en otra pestaña.
-            carrito.alCambiar(() => { renderGrilla(); renderCarrito(); });
+            carrito.alCambiar(() => {
+                // La cantidad de alumnos se puede cargar desde la ficha del producto ("1 x niño").
+                const cant = document.getElementById("cantidadAlumnos");
+                const guardada = (carrito.datos || {}).cantidadAlumnos;
+                if (!alumnos.length && guardada && document.activeElement !== cant && cant.value !== String(guardada)) cant.value = guardada;
+                renderGrilla(); renderCarrito();
+            });
             window.addEventListener("pagehide", guardarVista);
 
             // Ayuda para quien entra por primera vez.
@@ -683,6 +940,65 @@
                 Pedido.Prefs.set("ayudaPedidoVista", true);
                 document.getElementById("ayudaInicial").classList.add("d-none");
             });
+
+            // ---------- Revisión antes de confirmar ----------
+            /** Lleva al catálogo filtrado por una categoría para sumar lo que falta. */
+            function irACategoria(cat) {
+                f.cat = cat || "";
+                f.pagina = 1;
+                document.getElementById("buscar").value = "";
+                irAPaso(1);
+                refrescar();
+            }
+            /**
+             * Avisa las categorías de las que no se pidió nada y los artículos con menos unidades
+             * que alumnos. Devuelve true si la docente confirma igual.
+             */
+            async function revisarAntesDeConfirmar(alumnos) {
+                // Categorías del catálogo con artículos disponibles (con precio) y sin nada en el pedido.
+                const enPedido = new Set([...carrito.items.keys()].map(c => porCodigo.get(c)).filter(Boolean).map(a => a.cat));
+                const disponibles = [...new Set(ARTICULOS.filter(a => a.p > 0).map(a => a.cat))];
+                const faltan = disponibles.filter(c => !enPedido.has(c)).sort((x, y) => x.localeCompare(y));
+                const pocos = [...carrito.items.entries()].filter(([, n]) => n < alumnos)
+                    .map(([c, n]) => ({ a: porCodigo.get(c), n })).filter(x => x.a);
+                if (!faltan.length && !pocos.length) return true;
+
+                let extra = 0;
+                const colorCat = c => COLOR_CAT[c] || COLORES_EXTRA[extra++ % COLORES_EXTRA.length];
+                const html = `<div class="text-left">
+                    ${faltan.length ? `
+                        <p class="mb-2"><i class="fa-solid fa-clipboard-question text-brand mr-1"></i>
+                            <b>No agregaste nada de ${faltan.length === 1 ? "esta categoría" : "estas categorías"}:</b></p>
+                        <div class="d-flex flex-wrap mb-2" style="gap:.4rem">${faltan.map(c => `
+                            <button type="button" class="btn btn-sm btn-light-x" data-ir-cat="${e(c)}" style="border-left:4px solid ${colorCat(c)}">
+                                ${IMG_CAT[c] ? `<img src="${App.url(IMG_CAT[c])}" alt="" style="width:18px;height:18px;object-fit:contain" class="mr-1">` : ""}${e(nombreCat(c))}
+                                <i class="fa-solid fa-plus ml-1 text-muted"></i></button>`).join("")}
+                        </div>
+                        <p class="small text-muted mb-3">Tocá una categoría para ver sus artículos y sumar lo que falte.</p>` : ""}
+                    ${pocos.length ? `
+                        <p class="mb-1"><i class="fa-solid fa-scale-unbalanced text-warning mr-1"></i>
+                            <b>${pocos.length === 1 ? "1 artículo tiene" : pocos.length + " artículos tienen"} menos unidades que alumnos (${alumnos}):</b></p>
+                        <ul class="small mb-1 pl-3">${pocos.slice(0, 5).map(x => `<li>${e(x.a.n)}: <b>${x.n}</b></li>`).join("")}
+                            ${pocos.length > 5 ? `<li class="text-muted">y ${pocos.length - 5} más</li>` : ""}</ul>
+                        <p class="small text-muted mb-0">No todos los alumnos los van a recibir. Recordá que las cantidades son el total para todos los alumnos.</p>` : ""}
+                </div>`;
+
+                let categoriaElegida = null;
+                const r = await Swal.fire({
+                    title: "Antes de confirmar, revisá tu lista", icon: "question", html,
+                    showDenyButton: true, showCloseButton: true,
+                    confirmButtonText: "Confirmar igual",
+                    denyButtonText: '<i class="fa-solid fa-arrow-left mr-1"></i> Volver a agregar artículos',
+                    denyButtonColor: "#64748b",
+                    reverseButtons: true,
+                    didOpen: popup => popup.querySelectorAll("[data-ir-cat]").forEach(b =>
+                        b.addEventListener("click", () => { categoriaElegida = b.dataset.irCat; Swal.close(); }))
+                });
+                if (r.isConfirmed) return true;
+                if (categoriaElegida !== null) irACategoria(categoriaElegida);
+                else if (r.isDenied) { if (faltan.length) irACategoria(faltan[0]); else irAPaso(1); }
+                return false;
+            }
 
             // ---------- Guardar ----------
             document.getElementById("btnConfirmar").addEventListener("click", async () => {
@@ -695,18 +1011,11 @@
                     if (!valido && !primero) primero = id;
                 });
                 if (primero) { document.getElementById(primero).focus(); return; }
+                if (!alumnosValidos()) return;
                 if (carrito.size === 0) { irAPaso(1); return; }
 
                 const alumnos = parseInt(val("cantidadAlumnos"), 10);
-                const pocos = [...carrito.items.entries()].filter(([, n]) => n < alumnos).length;
-                if (pocos > 0) {
-                    const ok = await App.confirm({
-                        title: "Revisá las cantidades", icon: "question",
-                        text: `${pocos} artículo(s) tienen menos unidades que alumnos (${alumnos}), así que no todos los alumnos los van a recibir. Recordá que las cantidades son el total de la salita. ¿Querés confirmar igual?`,
-                        confirmText: "Sí, confirmar"
-                    });
-                    if (!ok) return;
-                }
+                if (!(await revisarAntesDeConfirmar(alumnos))) return;
 
                 const btn = document.getElementById("btnConfirmar");
                 const texto = btn.innerHTML;
@@ -726,6 +1035,7 @@
                             nombreSalita: val("salita"),
                             observaciones: val("observaciones"),
                             logoEscuela: logoEscuela,
+                            alumnos: alumnos,
                             detalles: [...carrito.items.entries()].map(([c, n]) => ({ codigoArticulo: c, cantidad: n, precio: porCodigo.get(c).p }))
                         }
                     });
@@ -749,7 +1059,7 @@
                             if (descargado) {
                                 await Swal.fire({
                                     icon: "success", title: "¡Listo!",
-                                    html: 'Se está descargando el <b>PDF</b> con el resumen y una hoja por alumno.<br><small class="text-muted">Lo podés volver a descargar desde "Mis pedidos".</small>',
+                                    html: `Se está descargando el <b>PDF</b> con el resumen y una hoja por alumno.<br><small class="text-muted">Lo podés volver a descargar desde "Mis pedidos"${alumnos.some(a => a.email || a.whatsapp) ? ", y desde ahí mandarle a cada familia su lista por mail o WhatsApp" : ""}.</small>`,
                                     confirmButtonText: "Ver el pedido", allowOutsideClick: false
                                 });
                             }

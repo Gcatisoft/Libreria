@@ -23,7 +23,8 @@ namespace Librerias.Pages.Listas
         public record ArticuloVM(int i, string c, string n, string cat, string img, decimal p);
         public record DocenteVM(int id, string nombre);
         public record PedidoVM(int id, string nombreLista, int cantidadAlumnos, int? cantidadNenes, int idUsuario, string nombreEscuela,
-                               string nombreSalita, string observaciones, string logoEscuela, Dictionary<string, int> items);
+                               string nombreSalita, string observaciones, string logoEscuela, Dictionary<string, int> items,
+                               List<AlumnoDTO> alumnos);
         public record LogoVM(string url, string escuela);
 
         public List<ArticuloVM> Articulos { get; set; } = new();
@@ -51,6 +52,11 @@ namespace Librerias.Pages.Listas
                     .Select(g => new { g.Key, Cantidad = g.Sum(x => x.Cantidad) })
                     .ToDictionaryAsync(x => x.Key, x => x.Cantidad);
 
+                var alumnos = await _context.AlumnosContacto.Where(a => a.IdPedido == p.Id)
+                    .OrderBy(a => a.NumeroAlumno)
+                    .Select(a => new AlumnoDTO { Nombre = a.Nombre, Email = a.Email, Whatsapp = a.Whatsapp })
+                    .ToListAsync();
+
                 EsEdicion = id.HasValue;
                 Pedido = new PedidoVM(
                     EsEdicion ? p.Id : 0,
@@ -58,7 +64,7 @@ namespace Librerias.Pages.Listas
                     p.CantidadAlumnos,
                     p.CantidadNenes,
                     EsEdicion ? p.IdUsuarioCreo : User.IdUsuario(),
-                    p.NombreEscuela, p.NombreSalita, p.Observaciones, p.LogoEscuela, items);
+                    p.NombreEscuela, p.NombreSalita, p.Observaciones, p.LogoEscuela, items, alumnos);
             }
 
             Articulos = await (from a in _context.Articulos
