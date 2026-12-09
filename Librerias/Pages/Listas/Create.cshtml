@@ -1014,8 +1014,9 @@ Sofía Díaz</pre>
                 if (!alumnosValidos()) return;
                 if (carrito.size === 0) { irAPaso(1); return; }
 
-                const alumnos = parseInt(val("cantidadAlumnos"), 10);
-                if (!(await revisarAntesDeConfirmar(alumnos))) return;
+                // "cantidad" es el número de alumnos; "alumnos" (afuera) es la lista con nombres y contactos.
+                const cantidad = parseInt(val("cantidadAlumnos"), 10);
+                if (!(await revisarAntesDeConfirmar(cantidad))) return;
 
                 const btn = document.getElementById("btnConfirmar");
                 const texto = btn.innerHTML;
@@ -1028,7 +1029,7 @@ Sofía Díaz</pre>
                         body: {
                             pedidoId: PEDIDO_ID,
                             nombreLista: val("nombreLista"),
-                            cantidadAlumnos: alumnos,
+                            cantidadAlumnos: cantidad,
                             cantidadNenes: nenes,
                             idUsuario: val("docente") ? +val("docente") : null,
                             nombreEscuela: val("escuela"),
@@ -1045,12 +1046,12 @@ Sofía Díaz</pre>
                     carrito.datos = {};
                     carrito.guardar();
                     sessionStorage.removeItem(CLAVE_VISTA);
-                    if (ES_EDICION && (PEDIDO.cantidadAlumnos !== alumnos || (PEDIDO.cantidadNenes ?? null) !== nenes)) PdfFondos.olvidar(r.pedidoId);
+                    if (ES_EDICION && (PEDIDO.cantidadAlumnos !== cantidad || (PEDIDO.cantidadNenes ?? null) !== nenes)) PdfFondos.olvidar(r.pedidoId);
 
                     const irAlPedido = () => setTimeout(() => location.href = App.url("Listas/Index?ver=" + r.pedidoId), 250);
                     let descargado = false;
                     PdfFondos.abrir({
-                        id: r.pedidoId, alumnos, nenes, nombre: val("nombreLista"),
+                        id: r.pedidoId, alumnos: cantidad, nenes, nombre: val("nombreLista"),
                         titulo: "Elegí los dibujos para imprimir",
                         intro: `<i class="fa-solid fa-circle-check"></i><div><b>${ES_EDICION ? "¡Cambios guardados!" : "¡Pedido confirmado!"}</b> Ahora elegí el dibujo de cada hoja y descargá el PDF.</div>`,
                         alDescargar: () => { descargado = true; $("#modalPdf").modal("hide"); },

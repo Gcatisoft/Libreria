@@ -44,6 +44,23 @@ namespace Librerias
             services.AddControllersWithViews().AddRazorRuntimeCompilation();
             services.AddRazorPages();
 
+            // Si la API recibe datos con un formato inesperado, se responde en español y se
+            // dice qué campo falló (en lugar de "One or more validation errors occurred").
+            services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o =>
+            {
+                o.InvalidModelStateResponseFactory = ctx =>
+                {
+                    var campos = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Select(
+                        System.Linq.Enumerable.Where(ctx.ModelState, e => e.Value.Errors.Count > 0),
+                        e => string.IsNullOrEmpty(e.Key) ? "datos" : e.Key.TrimStart('$', '.')));
+                    var detalle = campos.Count > 0 ? " (" + string.Join(", ", System.Linq.Enumerable.Take(campos, 5)) + ")" : "";
+                    return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new
+                    {
+                        message = "Algunos datos no tienen el formato esperado" + detalle + ". Recargá la página y probá de nuevo; si sigue pasando, avisanos."
+                    });
+                };
+            });
+
 
             services.Configure<CookiePolicyOptions>(options => {
                 // This lambda determines whether user consent for non-essential cookies is needed for a given request.
