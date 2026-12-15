@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Librerias.Utilidades;
 using static Librerias.API.PedidosController;
 
 namespace Librerias.API
@@ -44,8 +45,88 @@ namespace Librerias.API
         }
 
 
-        // Lo usa el SincronizadorTangoLibrerias, que no tiene login
+        public class PrecioTango
+        {
+            public string Codigo { get; set; }
+            public decimal Precio { get; set; }
+        }
+
+        public class PreciosTangoRequest
+        {
+            /// <summary>true: solo informa qué cambiaría, sin guardar nada.</summary>
+            public bool Probar { get; set; }
+            public List<PrecioTango> Precios { get; set; } = new();
+        }
+
+        /// <summary>
+        /// Actualiza los precios con la lista de Tango. Solo toca la tabla Precios de los artículos que ya
+        /// están en el catálogo: no crea artículos ni cambia nombres, categorías o fotos. Los pedidos
+        /// guardados conservan su precio, porque lo tienen copiado en el detalle.
+        /// </summary>
         [AllowAnonymous]
+        [ClaveSincronizacion]
+        [HttpPost("precios")]
+        [RequestSizeLimit(5 * 1024 * 1024)]
+        public async Task<IActionResult> ActualizarPrecios([FromBody] PreciosTangoRequest data)
+        {
+            if (data?.Precios == null || data.Precios.Count == 0)
+                return BadRequest(new { message = "No llegó ningún precio." });
+
+            var nuevos = new Dictionary<string, decimal>();
+            foreach (var p in data.Precios)
+            {
+                var codigo = p?.Codigo?.Trim();
+                if (string.IsNullOrEmpty(codigo) || p.Precio < 0 || p.Precio > 99999999)
+                    return BadRequest(new { message = $"Precio no válido (artículo {codigo})." });
+                // La columna guarda 2 decimales: redondeando aca, un precio igual no figura como cambio.
+                if (!nuevos.TryAdd(codigo, Math.Round(p.Precio, 2, MidpointRounding.AwayFromZero)))
+                    return BadRequest(new { message = $"El artículo {codigo} vino repetido." });
+            }
+
+            var articulos = await _context.Articulos.AsNoTracking()
+                .Select(a => new { a.Codigo, a.Descripcion }).ToListAsync();
+            var actuales = await _context.Precios.ToDictionaryAsync(p => p.Codigo);
+
+            var cambios = new List<object>();
+            var noEncontrados = new List<object>();
+            var sinPrecio = new List<object>();
+            int iguales = 0;
+            foreach (var a in articulos)
+            {
+                if (!nuevos.TryGetValue(a.Codigo.Trim(), out var precio))
+                {
+                    noEncontrados.Add(new { codigo = a.Codigo, descripcion = a.Descripcion });
+                    continue;
+                }
+                if (precio == 0)   // en Tango no tiene precio: se deja el que estaba
+                {
+                    sinPrecio.Add(new { codigo = a.Codigo, descripcion = a.Descripcion });
+                    continue;
+                }
+                actuales.TryGetValue(a.Codigo, out var actual);
+                if (actual != null && actual.Precio == precio)
+                {
+                    iguales++;
+                    continue;
+                }
+                cambios.Add(new { codigo = a.Codigo, descripcion = a.Descripcion, antes = actual?.Precio, ahora = precio });
+                if (data.Probar) continue;
+                if (actual == null)
+                    _context.Precios.Add(new Precios { Codigo = a.Codigo, Precio = precio });
+                else
+                    actual.Precio = precio;
+            }
+
+            if (!data.Probar)
+                await _context.SaveChangesAsync();   // una sola transacción: se guardan todos o ninguno
+
+            return Ok(new { probar = data.Probar, articulos = articulos.Count, iguales, cambios, noEncontrados, sinPrecio });
+        }
+
+        // Entrada del SincronizadorTangoLibrerias anterior. Crea artículos y pisa nombres y categorías:
+        // para actualizar precios usar "precios". Antes no pedía ninguna clave.
+        [AllowAnonymous]
+        [ClaveSincronizacion]
         [HttpPost("multiple")]
         public IActionResult GuardarArticulos(List<Articulos> ListaArticulos)
         {

@@ -14,6 +14,9 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY
         sync: false
+      # Clave del actualizador de precios de Tango (32 caracteres o mas)
+      - key: SINCRO_CLAVE
+        sync: false
       # Envio de listas por mail a las familias (opcional)
       - key: SMTP_HOST
         sync: false
