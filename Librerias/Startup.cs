@@ -138,10 +138,16 @@ namespace Librerias
             });
 
             services.AddAWSService<IAmazonS3>();
-            // S3 solo en AWS Lambda. En localhost, Docker o Render las claves de las
-            // cookies de login se guardan en una carpeta (DATAPROTECTION_DIR o ".keys").
+            // Llaves que firman las cookies de login y los enlaces a las familias. En localhost van a
+            // una carpeta (DATAPROTECTION_DIR o ".keys"). En Docker o Render van a la base: el disco se
+            // borra cada vez que el servicio se duerme, se reinicia o se publica, y con llaves nuevas
+            // se cierran todas las sesiones y dejan de andar los enlaces ya enviados. S3 solo en Lambda.
             var enLambda = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME"));
-            if (_env.IsDevelopment() || !enLambda)
+            if (!_env.IsDevelopment() && !enLambda)
+            {
+                services.AddDataProtection().SetApplicationName("ListaExpress").PersistKeysToDbContext<LibreriasContext>();
+            }
+            else if (!enLambda)
             {
                 var dir = Environment.GetEnvironmentVariable("DATAPROTECTION_DIR")
                           ?? System.IO.Path.Combine(_env.ContentRootPath, ".keys");

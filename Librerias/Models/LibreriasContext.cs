@@ -1,9 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 
 namespace Librerias.Models
 {
-    public partial class LibreriasContext : DbContext
+    public partial class LibreriasContext : DbContext, IDataProtectionKeyContext
     {
         public LibreriasContext()
         {
@@ -26,6 +27,9 @@ namespace Librerias.Models
         public DbSet<Alumno> Alumnos { get; set; }
         public DbSet<PedidoAlumnos> PedidoAlumnos { get; set; }
         public DbSet<AlumnoContacto> AlumnosContacto { get; set; }
+
+        /// <summary>Llaves que firman las sesiones y los enlaces a las familias (las maneja ASP.NET).</summary>
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
 
          

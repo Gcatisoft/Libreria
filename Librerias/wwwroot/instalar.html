@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instalar Lista Express</title>
+<meta name="theme-color" content="#151b2c"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/app/icono-192.png"><link rel="apple-touch-icon" href="/app/icono-apple-180.png">
+<meta name="apple-mobile-web-app-title" content="Lista Express">
+<meta property="og:title" content="Instalá Lista Express"><meta property="og:description" content="Listas de útiles escolares en tu celular.">
+<style>
+*{box-sizing:border-box}body{font:17px/1.5 system-ui,sans-serif;margin:0;color:#151b2c;background:#f4f6f9}
+main{max-width:440px;margin:0 auto;padding:32px 20px 48px;text-align:center}
+img{border-radius:24px;box-shadow:0 6px 20px #151b2c22}h1{font-size:27px;line-height:1.2;margin:18px 0 6px}p{margin:0 0 18px;color:#4b5565}
+button,.boton{display:block;width:100%;border:0;background:#c2610c;color:#fff;font:700 18px system-ui,sans-serif;padding:16px;border-radius:14px;text-decoration:none;cursor:pointer}
+section{text-align:left;background:#fff;border:1px solid #e3e7ee;border-radius:16px;padding:18px 20px;margin-top:18px}
+h2{font-size:18px;margin:0 0 8px}ol{margin:0;padding-left:22px}li{margin:6px 0}.entrar{display:inline-block;margin-top:22px;color:#a34f08;font-weight:600}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<img src="/app/icono-192.png" alt="Lista Express" width="112" height="112">
+<h1>Lista Express en tu celular</h1><p id="texto">Se instala en segundos y casi no ocupa espacio.</p>
+<button id="instalar" type="button" hidden>Instalar la app</button>
+<a id="abrir" class="boton" href="/" hidden>Abrir Lista Express</a>
+<section id="android"><h2>Android</h2><ol><li>Abrí esta página en <b>Chrome</b>.</li><li>Tocá el menú <b>⋮</b>, arriba a la derecha.</li><li>Elegí <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>.</li></ol></section>
+<section id="iphone"><h2>iPhone</h2><ol><li>Abrí esta página en <b>Safari</b>.</li><li>Tocá <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elegí <b>Agregar a inicio</b> y confirmá.</li></ol></section>
+<a class="entrar" href="/">Usarla sin instalar</a>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+if (ios) $('android').hidden = true;
+if (android) $('iphone').hidden = true;
+let pedido;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedido = e; $('instalar').hidden = false; $('android').hidden = true; });
+$('instalar').onclick = async () => {
+  if (!pedido) return;
+  pedido.prompt(); await pedido.userChoice; pedido = null;
+  $('instalar').hidden = true; if (!ios) $('android').hidden = false;
+};
+addEventListener('appinstalled', () => { $('instalar').hidden = $('android').hidden = $('iphone').hidden = true; $('texto').textContent = '¡Listo! Buscá el ícono de Lista Express en tu celular.'; });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) { $('abrir').hidden = false; $('android').hidden = $('iphone').hidden = true; $('texto').textContent = 'Ya la tenés instalada.'; }
+</script></body></html>
