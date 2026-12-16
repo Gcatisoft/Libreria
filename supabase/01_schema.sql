@@ -111,3 +111,6 @@ CREATE TABLE IF NOT EXISTS "PedidoAlumnoContacto" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "UX_PedidoAlumnoContacto" ON "PedidoAlumnoContacto" ("IdPedido", "NumeroAlumno");
 ALTER TABLE "PedidoAlumnoContacto" ENABLE ROW LEVEL SECURITY;
+
+-- Articulos que ya no estan en Tango: se ocultan en vez de borrarse (la app lo aplica sola al arrancar).
+ALTER TABLE "Articulos" ADD COLUMN IF NOT EXISTS "Activo" boolean NOT NULL DEFAULT true;

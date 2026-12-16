@@ -124,13 +124,13 @@ namespace Librerias.Pages.Reportes
                 .Select(u => (u.Id, $"{u.Nombre} {u.Apellido}".Trim() is var n && n.Length > 0 ? n : u.Email)).ToList();
 
             // Salud del catalogo (no depende de los filtros).
-            ArtTotal = await _context.Articulos.CountAsync();
+            ArtTotal = await _context.Articulos.CountAsync(a => a.Activo);
             var conPrecio = _context.Precios.Where(p => p.Precio > 0).Select(p => p.Codigo);
-            ArtSinPrecio = await _context.Articulos.CountAsync(a => !conPrecio.Contains(a.Codigo));
-            ArtSinFoto = await _context.Articulos.CountAsync(a => a.Imagen == null || a.Imagen == "");
-            ArtSinCategoria = await _context.Articulos.CountAsync(a => a.Categoria == null || a.Categoria == "");
+            ArtSinPrecio = await _context.Articulos.CountAsync(a => a.Activo && !conPrecio.Contains(a.Codigo));
+            ArtSinFoto = await _context.Articulos.CountAsync(a => a.Activo && (a.Imagen == null || a.Imagen == ""));
+            ArtSinCategoria = await _context.Articulos.CountAsync(a => a.Activo && (a.Categoria == null || a.Categoria == ""));
             var pedidosAlgunaVez = _context.PedidoDetalles.Select(d => d.CodigoArticulo);
-            ArtNuncaPedidos = await _context.Articulos.CountAsync(a => !pedidosAlgunaVez.Contains(a.Codigo));
+            ArtNuncaPedidos = await _context.Articulos.CountAsync(a => a.Activo && !pedidosAlgunaVez.Contains(a.Codigo));
             UsuariosActivos = await _context.Usuarios.CountAsync(u => !u.Borrado);
         }
 

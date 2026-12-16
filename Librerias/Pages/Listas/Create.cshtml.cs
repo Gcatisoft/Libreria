@@ -67,7 +67,10 @@ namespace Librerias.Pages.Listas
                     p.NombreEscuela, p.NombreSalita, p.Observaciones, p.LogoEscuela, items, alumnos);
             }
 
+            // Los dados de baja en Tango no se ofrecen, salvo los que ya estan en el pedido que se edita.
+            var enPedido = EsEdicion ? Pedido.items.Keys.ToList() : new List<string>();
             Articulos = await (from a in _context.Articulos
+                               where a.Activo || enPedido.Contains(a.Codigo)
                                join pr in _context.Precios on a.Codigo equals pr.Codigo into ps
                                from pr in ps.DefaultIfEmpty()
                                orderby a.Descripcion

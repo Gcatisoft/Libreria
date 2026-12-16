@@ -42,7 +42,7 @@ namespace Librerias.Pages
 
             if (EsAdmin)
             {
-                CantArticulos = await _context.Articulos.CountAsync();
+                CantArticulos = await _context.Articulos.CountAsync(a => a.Activo);
                 CantUsuarios = await _context.Usuarios.CountAsync(u => !u.Borrado);
             }
 

@@ -25,6 +25,7 @@ namespace Librerias.Pages.Configuraciones.Articulos
         {
             var usados = (await _context.PedidoDetalles.Select(d => d.CodigoArticulo).Distinct().ToListAsync()).ToHashSet();
             Articulos = (await (from a in _context.Articulos
+                                where a.Activo   // los dados de baja en Tango vuelven solos si reaparecen
                                 join p in _context.Precios on a.Codigo equals p.Codigo into ps
                                 from p in ps.DefaultIfEmpty()
                                 orderby a.Descripcion

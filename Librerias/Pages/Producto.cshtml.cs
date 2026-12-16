@@ -38,7 +38,7 @@ namespace Librerias.Pages
 
             // Otros articulos de la misma categoria, primero los que tienen foto y precio.
             Relacionados = await (from a in _context.Articulos
-                                  where a.Categoria == Articulo.cat && a.ID != id
+                                  where a.Categoria == Articulo.cat && a.ID != id && a.Activo
                                   join pr in _context.Precios on a.Codigo equals pr.Codigo
                                   where pr.Precio > 0
                                   orderby (a.Imagen == null || a.Imagen == "") ? 1 : 0, a.Descripcion

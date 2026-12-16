@@ -30,7 +30,10 @@ CREATE TABLE IF NOT EXISTS ""DataProtectionKeys"" (
   ""FriendlyName"" text,
   ""Xml""          text
 );
-ALTER TABLE ""DataProtectionKeys"" ENABLE ROW LEVEL SECURITY;";
+ALTER TABLE ""DataProtectionKeys"" ENABLE ROW LEVEL SECURITY;
+
+-- Articulos que ya no estan en Tango: se ocultan en vez de borrarse, para no romper pedidos viejos.
+ALTER TABLE ""Articulos"" ADD COLUMN IF NOT EXISTS ""Activo"" boolean NOT NULL DEFAULT true;";
 
         public static void Actualizar(IServiceProvider servicios)
         {
