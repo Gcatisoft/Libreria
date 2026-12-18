@@ -342,10 +342,9 @@ namespace Librerias.Utilidades
 
             page.Footer().PaddingBottom(21, Unit.Millimetre).PaddingHorizontal(30, Unit.Millimetre).AlignCenter().Column(c =>
             {
-                c.Item().AlignCenter().Text("Del Norte · Librerías y Jugueterías").FontSize(8).Bold().FontColor(color);
                 c.Item().AlignCenter().Text(t =>
                 {
-                    t.Span($"«Somos parte de tu equipo» · Pedido #{p.Id} · ").FontSize(7).FontColor("#6b7280");
+                    t.Span($"Pedido #{p.Id} · ").FontSize(7).FontColor("#9ca3af");
                     t.CurrentPageNumber().FontSize(7).FontColor("#6b7280");
                 });
             });
@@ -439,7 +438,7 @@ namespace Librerias.Utilidades
 
             page.Footer().AlignCenter().Text(t =>
             {
-                t.Span("Del Norte · Librerías y Jugueterías · «Somos parte de tu equipo» · Página ").FontSize(7).FontColor("#9ca3af");
+                t.Span("Página ").FontSize(7).FontColor("#9ca3af");
                 t.CurrentPageNumber().FontSize(7).FontColor("#9ca3af");
             });
         }

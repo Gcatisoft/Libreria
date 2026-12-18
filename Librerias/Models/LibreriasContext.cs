@@ -27,6 +27,7 @@ namespace Librerias.Models
         public DbSet<Alumno> Alumnos { get; set; }
         public DbSet<PedidoAlumnos> PedidoAlumnos { get; set; }
         public DbSet<AlumnoContacto> AlumnosContacto { get; set; }
+        public DbSet<Sugerencia> Sugerencias { get; set; }
 
         /// <summary>Llaves que firman las sesiones y los enlaces a las familias (las maneja ASP.NET).</summary>
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }

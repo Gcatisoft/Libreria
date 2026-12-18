@@ -1,0 +1,104 @@
+@page "/sugerencias"
+@model SugerenciasModel
+@{
+    ViewData["Title"] = "Buzón de sugerencias";
+}
+
+<div class="page-head">
+    <div>
+        <h1><i class="fa-regular fa-envelope-open mr-2" style="color:var(--brand)"></i>Buzón de sugerencias</h1>
+        <p>@(Model.EsAdmin ? "Lo que escriben los docentes para mejorar la app y la atención." : "¿Qué te gustaría que mejoremos? Un artículo que falta, algo que no se entiende, una idea… Todo nos sirve.")</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-5 mb-3">
+        <div class="card-x">
+            <div class="card-x-body">
+                <form method="post" novalidate>
+                    <label for="Texto" class="fw-600">Tu sugerencia</label>
+                    <textarea asp-for="Texto" class="form-control" rows="6" maxlength="@SugerenciasModel.MaxLargo"
+                              placeholder="Escribí acá tu idea o comentario"></textarea>
+                    <span asp-validation-for="Texto" class="text-danger small d-block mt-1"></span>
+                    <div class="d-flex align-items-center justify-content-between mt-2">
+                        <span class="small text-muted" id="contador"></span>
+                        <button type="submit" class="btn btn-brand btn-lg"><i class="fa-solid fa-paper-plane mr-2"></i>Enviar</button>
+                    </div>
+                    <p class="small text-muted mb-0 mt-3"><i class="fa-solid fa-lock mr-1"></i>La lee solo el equipo de la librería.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7 mb-3">
+        <div class="card-x">
+            <div class="card-x-head">
+                <h2>@(Model.EsAdmin ? "Sugerencias recibidas" : "Lo que ya enviaste")</h2>
+                @if (Model.EsAdmin && Model.SinLeer > 0)
+                {
+                    <span class="badge-x badge-brand"><span class="dot"></span> @Model.SinLeer sin leer</span>
+                }
+            </div>
+            @if (Model.Lista.Count == 0)
+            {
+                <div class="empty">
+                    <div class="ico"><i class="fa-regular fa-envelope"></i></div>
+                    <h3>@(Model.EsAdmin ? "Todavía no llegaron sugerencias" : "Todavía no enviaste sugerencias")</h3>
+                    <p>@(Model.EsAdmin ? "Cuando un docente escriba una, la vas a ver acá." : "Cuando envíes una, la vas a ver acá.")</p>
+                </div>
+            }
+            else
+            {
+                <div>
+                    @foreach (var s in Model.Lista)
+                    {
+                        <div class="sug-item @(Model.EsAdmin && !s.Leida ? "sug-nueva" : "")">
+                            <div class="d-flex align-items-center flex-wrap" style="gap:.4rem">
+                                @if (Model.EsAdmin)
+                                {
+                                    <b>@s.Autor</b>
+                                    @if (!string.IsNullOrWhiteSpace(s.Email))
+                                    {
+                                        <a class="small" href="mailto:@s.Email">@s.Email</a>
+                                    }
+                                }
+                                <span class="small text-muted">@SugerenciasModel.HoraArgentina(s.Fecha).ToString("dd/MM/yyyy HH:mm")</span>
+                                @if (!Model.EsAdmin)
+                                {
+                                    <span class="badge-x @(s.Leida ? "badge-ok" : "badge-muted") ml-auto">@(s.Leida ? "Leída" : "Enviada")</span>
+                                }
+                            </div>
+                            <div class="sug-texto">@s.Texto</div>
+                            @if (Model.EsAdmin)
+                            {
+                                <form method="post" asp-page-handler="Leida" class="mt-2">
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <input type="hidden" name="leida" value="@(s.Leida ? "false" : "true")" />
+                                    @if (s.Leida)
+                                    {
+                                        <button class="btn btn-sm btn-light"><i class="fa-regular fa-envelope mr-1"></i>Marcar como no leída</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-brand"><i class="fa-solid fa-check mr-1"></i>Marcar como leída</button>
+                                    }
+                                </form>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var t = document.getElementById('Texto'), c = document.getElementById('contador');
+            if (!t || !c) return;
+            function act() { c.textContent = t.value.length ? t.value.length + ' / ' + t.maxLength : ''; }
+            t.addEventListener('input', act); act();
+        })();
+    </script>
+}

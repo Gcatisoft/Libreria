@@ -18,6 +18,33 @@
     <a asp-page="/Listas/Create" class="btn btn-brand btn-lg d-none d-md-inline-flex align-items-center"><i class="fa-solid fa-plus mr-2"></i>Nuevo pedido</a>
 </div>
 
+@if (Model.Novedades.Count > 0)
+{
+    <section class="card-x novedades mb-3" aria-label="Novedades">
+        <div class="novedades-head">
+            <span class="badge-x"><i class="fa-solid fa-star"></i> Nuevo</span>
+            <h2 class="flex-fill">Novedades en el catálogo</h2>
+            <a asp-page="/Listas/Create" class="small fw-600 d-none d-sm-inline">Ver catálogo <i class="fa-solid fa-arrow-right ml-1"></i></a>
+        </div>
+        <div class="novedades-track">
+            @foreach (var a in Model.Novedades)
+            {
+                <a class="novedad" href="@Url.Content("~/producto/" + a.i)">
+                    <img src="@(string.IsNullOrWhiteSpace(a.img) ? Url.Content("~/image/producto-sin-imagen.jpg") : a.img)" data-fallback alt="" loading="lazy" />
+                    <div class="nv-info">
+                        <span class="nv-nombre">@a.n</span>
+                        @if (!string.IsNullOrWhiteSpace(a.cat))
+                        {
+                            <span class="nv-cat">@a.cat</span>
+                        }
+                        <span class="nv-precio">@a.p.ToString("C2", ar)</span>
+                    </div>
+                </a>
+            }
+        </div>
+    </section>
+}
+
 <div class="row">
     <div class="col-6 @(Model.EsAdmin ? "col-xl-3" : "") mb-3"><div class="stat"><div class="ico ico-brand"><i class="fa-solid fa-clipboard-list"></i></div><div><div class="lbl">@(Model.EsAdmin ? "Pedidos" : "Mis pedidos")</div><div class="val">@Model.CantPedidos</div></div></div></div>
     @if (Model.EsAdmin)

@@ -28,6 +28,9 @@ namespace Librerias.Pages
         public List<Pedido> Recientes { get; set; } = new();
         public List<Top> MasPedidos { get; set; } = new();
 
+        /// <summary>Novedades: los ultimos 5 articulos dados de alta (ID mas alto) que ya se pueden pedir.</summary>
+        public List<Listas.CreateModel.ArticuloVM> Novedades { get; set; } = new();
+
         public async Task OnGetAsync()
         {
             EsAdmin = User.EsAdmin();
@@ -38,6 +41,15 @@ namespace Librerias.Pages
             CantPedidos = await pedidos.CountAsync();
             Importe = await pedidos.SumAsync(p => (decimal?)p.ImporteTotal) ?? 0;
             Alumnos = await pedidos.SumAsync(p => (int?)p.CantidadAlumnos) ?? 0;
+            Novedades = await (from a in _context.Articulos.AsNoTracking()
+                               where a.Activo
+                               join pr in _context.Precios on a.Codigo equals pr.Codigo
+                               where pr.Precio > 0
+                               orderby a.ID descending
+                               select new Listas.CreateModel.ArticuloVM(a.ID, a.Codigo, a.Descripcion, a.Categoria, a.Imagen, pr.Precio))
+                              .Take(5)
+                              .ToListAsync();
+
             Recientes = await pedidos.Include(p => p.Usuarios).OrderByDescending(p => p.Fecha).Take(6).ToListAsync();
 
             if (EsAdmin)
