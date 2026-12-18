@@ -523,9 +523,15 @@ textarea.form-control { min-height: 90px; }
 
 /* ---------- Novedades del inicio (ultimas altas del catalogo) ---------- */
 .novedades { padding: 1rem 1.25rem 1.1rem; background: linear-gradient(120deg, var(--brand-50) 0%, #fff 70%); border: 1px solid var(--line); }
-.novedades-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
-.novedades-head h2 { font-size: 1rem; margin: 0; }
-.novedades-head .badge-x { background: var(--brand); color: #fff; }
+.novedades { overflow: hidden; }
+/* Titulo tipo banner: franja naranja de borde a borde con letra grande */
+.novedades-head { display: flex; align-items: center; gap: .75rem; margin: -1rem -1.25rem 1rem; padding: .9rem 1.25rem;
+    background: linear-gradient(100deg, var(--brand-600) 0%, var(--brand) 55%, #f7a94f 100%); color: #fff; }
+.novedades-head h2 { font-family: "Fredoka", "Inter", sans-serif; font-weight: 700; font-size: 1.75rem; line-height: 1.1; letter-spacing: .01em; margin: 0; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.12); }
+.novedades-head .badge-x { background: #fff; color: var(--brand-600); font-weight: 700; }
+.novedades-head a { color: #fff; }
+.novedades-head a:hover { color: #fff; opacity: .85; }
+@media (max-width: 575.98px) { .novedades-head h2 { font-size: 1.35rem; } }
 .novedades-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; }
 .novedad { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; color: inherit; transition: border-color .15s, transform .15s; }
 .novedad:hover { color: inherit; text-decoration: none; border-color: var(--brand); transform: translateY(-2px); }
